@@ -1,0 +1,9 @@
+[Jobs]
+PermanentPopups=false
+
+[Notifications]
+LowPriorityHistory=true
+LowPriorityPopups=false
+PopupPosition=TopRight
+PopupTimeout=4000
+ShowPopupTimeout=false

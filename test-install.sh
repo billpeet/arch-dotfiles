@@ -7,7 +7,28 @@ trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/test home"
 unset PLASMA_ACTIVITY PLASMA_OUTPUTS
 cfg="$HOME/.config"
-mkdir -p "$cfg"
+export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$cfg" XDG_CACHE_HOME="$HOME/.cache"
+export XDG_RUNTIME_DIR="$tmp/runtime"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+legacy="$XDG_DATA_HOME/plasma/plasmoids/local.graphite.weather/contents/ui"
+mkdir -p "$cfg" "$legacy"
+cat > "$legacy/Location.qml" <<'QML'
+import QtQml
+QtObject {
+    readonly property string city: "Example, City"
+    readonly property real latitude: 1.25
+    readonly property real longitude: 2.5
+}
+QML
+printf '[General]\nLocalOnly=keep\n' > "$cfg/dolphinrc"
+printf '[Notifications]\nPopupTimeout=6000\n\n[Applications][example]\nShowPopups=false\n' > "$cfg/plasmanotifyrc"
+python3 - <<'PYTEST'
+from pathlib import Path
+home = Path.home()
+(home / ".local/share/user-places.xbel").write_text(
+    f'<xbel><bookmark href="{(home / "src").as_uri()}"><title>My source</title></bookmark>'
+    '<bookmark href="remote:/"><title>Network</title></bookmark></xbel>')
+PYTEST
 left=$(cat /proc/sys/kernel/random/uuid)
 right=$(cat /proc/sys/kernel/random/uuid)
 activity=$(cat /proc/sys/kernel/random/uuid)
@@ -49,4 +70,15 @@ fi
 if grep -E '^(backup|render|link|adopt) ' "$tmp/repeat"; then exit 1; fi
 ./install.sh status bash ghostty kde > "$tmp/status"
 if grep -E '^(missing|differs|OTHER|UNLINKED)' "$tmp/status"; then exit 1; fi
-echo "Dry run, backup, rendered settings, repeat install and status passed."
+cmp "$tmp/before/.local/share/user-places.xbel" "$HOME"/.dotfiles-backup/*/.local/share/user-places.xbel
+dbus-run-session -- /usr/bin/python -I .tests/desktop.py
+
+# A clean account has no location and makes no forecast request by default.
+export HOME="$tmp/fresh"
+export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+mkdir -p "$XDG_DATA_HOME"
+printf '<xbel/>' > "$XDG_DATA_HOME/user-places.xbel"
+PLASMA_ACTIVITY="$activity" PLASMA_OUTPUTS="$left,$right" ./install.sh kde > "$tmp/fresh-log"
+grep -Fxq '[Weather]' "$XDG_CONFIG_HOME/graphite-panel.ini"
+if grep -Eq '^(City|Latitude|Longitude)=' "$XDG_CONFIG_HOME/graphite-panel.ini"; then exit 1; fi
+echo "Fresh install, migration, dry run, backup, panels, preferences, KRunner, repeat install and status passed."

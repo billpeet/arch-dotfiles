@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;application/octet-stream;
+X-KDE-Protocols=file
+X-KDE-Priority=TopLevel
+Actions=OpenLocalVSCode;
+
+[Desktop Action OpenLocalVSCode]
+Name=Open in VS Code
+Icon=vscode
+Exec=/usr/bin/code %F

@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "local.graphite.workspaces",
+    "Name": "Workspaces",
+    "Description": "Switch desktops from a row of dots or the desktop picker.",
+    "Category": "Utilities",
+    "Icon": "preferences-desktop-virtual",
+    "License": "GPL-2.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

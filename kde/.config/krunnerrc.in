@@ -1,0 +1,6 @@
+[General]
+FreeFloating=true
+RetainPriorSearch=false
+
+[Plugins]
+local-projectsEnabled=true

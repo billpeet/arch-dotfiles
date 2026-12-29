@@ -139,8 +139,24 @@ plugin=org.kde.plasma.vault
 extraItems=org.kde.plasma.vault,org.kde.plasma.bluetooth,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.kscreen,org.kde.kupapplet,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.printmanager
 knownItems=org.kde.plasma.vault,org.kde.plasma.bluetooth,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.kscreen,org.kde.kupapplet,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.printmanager
 
+[Containments][28][Applets][60]
+immutability=1
+plugin=local.graphite.workspaces
+
+[Containments][28][Applets][61]
+immutability=1
+plugin=local.graphite.nowplaying
+
+[Containments][28][Applets][62]
+immutability=1
+plugin=org.kde.plasma.panelspacer
+
+[Containments][28][Applets][63]
+immutability=1
+plugin=local.graphite.weather
+
 [Containments][28][General]
-AppletOrder=4;29;31;8;23
+AppletOrder=4;29;60;31;61;62;63;8;23
 
 [Containments][3]
 activityId=
@@ -305,5 +321,25 @@ dateFormat=custom
 fontWeight=400
 showDate=true
 
+[Containments][36][Applets][64]
+immutability=1
+plugin=local.graphite.workspaces
+
+[Containments][36][Applets][65]
+immutability=1
+plugin=local.graphite.nowplaying
+
+[Containments][36][Applets][66]
+immutability=1
+plugin=org.kde.plasma.panelspacer
+
+[Containments][36][Applets][67]
+immutability=1
+plugin=local.graphite.weather
+
+[Containments][36][Applets][68]
+immutability=1
+plugin=local.graphite.monitor
+
 [Containments][36][General]
-AppletOrder=37;38;39;40;55
+AppletOrder=37;38;64;39;65;66;68;67;40;55

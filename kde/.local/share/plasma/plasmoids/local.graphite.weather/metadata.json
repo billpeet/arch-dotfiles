@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "local.graphite.weather",
+    "Name": "Local Weather",
+    "Description": "Current conditions and six hourly forecasts from Open-Meteo.",
+    "Category": "Utilities",
+    "Icon": "weather-few-clouds",
+    "License": "GPL-2.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
