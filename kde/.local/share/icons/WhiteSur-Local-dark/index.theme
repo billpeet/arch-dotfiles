@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=WhiteSur Local Dark
+Comment=WhiteSur Dark with custom Dolphin and ZapZap icons
+Inherits=WhiteSur-dark
+Example=org.kde.dolphin
+FollowsColorScheme=true
+Directories=apps/scalable
+
+[apps/scalable]
+Size=64
+Context=Applications
+Type=Scalable
+MinSize=16
+MaxSize=512

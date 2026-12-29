@@ -13,6 +13,9 @@ location=0
 plugin=org.kde.plasma.folder
 wallpaperplugin=org.kde.image
 
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=@HOME_URL@/Pictures/Wallpapers/Panoramas/Displays/st-moritz-left.png
+
 [Containments][2]
 activityId=@ACTIVITY@
 formfactor=0
@@ -21,6 +24,9 @@ lastScreen=1
 location=0
 plugin=org.kde.plasma.folder
 wallpaperplugin=org.kde.image
+
+[Containments][2][Wallpaper][org.kde.image][General]
+Image=@HOME_URL@/Pictures/Wallpapers/Panoramas/Displays/st-moritz-right.png
 
 [Containments][28]
 activityId=

@@ -68,3 +68,10 @@ ElectricBorderAllScreenCorner=false
 ElectricBorderCooldown=500
 ElectricBorderDelay=150
 WindowSnapZone=12
+
+[org.kde.kdecoration2]
+BorderSize=Normal
+BorderSizeAuto=false
+ButtonsOnLeft=MSE
+ButtonsOnRight=HIAX
+library=org.kde.klassy

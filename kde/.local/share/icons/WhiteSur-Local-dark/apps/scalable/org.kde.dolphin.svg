@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Dolphin</title>
+  <defs>
+    <linearGradient id="back" x2="0" y2="1">
+      <stop stop-color="#298ddf"/><stop offset="1" stop-color="#0754ac"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0.1" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#c4e3ff"/>
+    </linearGradient>
+    <linearGradient id="cover" x1="0.28" y1="0" x2="0.7" y2="1">
+      <stop stop-color="#61caff"/><stop offset="0.48" stop-color="#299cf5"/><stop offset="1" stop-color="#1065cf"/>
+    </linearGradient>
+    <linearGradient id="fin" x1="0.62" y1="0" x2="0.38" y2="1">
+      <stop stop-color="#e4faff"/><stop offset="1" stop-color="#96d7ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="5.2" width="56" height="56" rx="13" fill="#001329" opacity=".24"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="url(#back)"/>
+  <path fill="#65c6ff" d="M17 4H47Q53 4 56.2 7.8Q57.6 9.2 58.4 11H34Q32.5 11 31.4 9.9L27 5.6Q26.3 5 24.8 5H17Q5 5 4 17Q4 4 17 4Z"/>
+  <path fill="#0c458f" opacity=".42" d="M8 16Q8 13 11 13H53Q56 13 56 16V36H8Z"/>
+  <rect x="8.5" y="14" width="47" height="22" rx="2.5" fill="url(#paper)"/>
+  <path fill="#176abb" opacity=".22" d="M8.5 26H20Q21.5 26 23 24.5L26 21.5Q27.5 20 29.5 20H55.5V35H8.5Z"/>
+  <path fill="url(#cover)" d="M4 27H20.5Q22 27 23.5 25.5L26 23Q27.5 21.5 29.5 21.5H60V47Q60 60 47 60H17Q4 60 4 47Z"/>
+  <path fill="#fff" opacity=".42" d="M4 27H20.5Q22 27 23.5 25.5L26 23Q27.5 21.5 29.5 21.5H60V22.5H29.5Q28 22.5 26.7 23.8L24.2 26.3Q22.5 28 20.5 28H4Z"/>
+  <path fill="url(#fin)" d="M12 59.3C17 53 19.8 43 27.8 36.7C34.1 31.7 41.3 30.7 46.8 34.3L51.6 32.9C54.5 32.1 55.5 34.5 53.2 37L41.6 48.7C39.1 51.4 38.6 55.8 38.5 60H17Q14.3 60 12 59.3Z"/>
+  <path fill="#197ad9" d="M38.2 48.6C41.1 44.3 47.6 39.6 52 35.8C48.6 39.9 42.5 46.7 38.2 48.6Z"/>
+  <circle cx="32.9" cy="44.3" r="1.85" fill="#1463b5"/>
+  <path fill="none" stroke="#003e91" stroke-opacity=".25" d="M4.5 47Q4.5 59.5 17 59.5H47Q59.5 59.5 59.5 47"/>
+</svg>

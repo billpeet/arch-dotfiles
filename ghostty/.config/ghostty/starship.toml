@@ -6,24 +6,24 @@ format = '$directory$git_branch$git_commit$git_state$git_status$cmd_duration$sta
 add_newline = false
 
 [directory]
-style = 'bold blue'
+style = 'bold #94bff3'
 truncate_to_repo = false
 truncation_length = 4
 truncation_symbol = '…/'
 
 [git_branch]
 format = '[$symbol$branch]($style) '
-style = 'purple'
+style = '#ccbedd'
 symbol = ' '
 truncation_length = 42
 only_attached = true
 
 [git_commit]
 format = '[@$hash]($style) '
-style = 'purple'
+style = '#ccbedd'
 
 [git_status]
-style = 'yellow'
+style = '#e7c58e'
 modified = '!$count'
 staged = '+$count'
 untracked = '?$count'
@@ -34,13 +34,13 @@ behind = '↓$count'
 [cmd_duration]
 min_time = 2000
 format = '[$duration]($style) '
-style = 'white'
+style = '#b4b9c0'
 
 [status]
 disabled = false
 format = '[exit $status]($style) '
-style = 'bold red'
+style = 'bold #f19f9f'
 
 [character]
-success_symbol = '[❯](bold green)'
-error_symbol = '[❯](bold red)'
+success_symbol = '[❯](bold #b9d5b1)'
+error_symbol = '[❯](bold #f19f9f)'

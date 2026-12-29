@@ -1,0 +1,6 @@
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+FillMode=2
+Image=@HOME_URL@/Pictures/Wallpapers/Panoramas/02-st-moritz.jpg

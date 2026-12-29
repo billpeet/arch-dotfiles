@@ -2,6 +2,9 @@
 
 Arch + KDE Plasma 6 (Wayland).
 
+This is the **Graphite** branch. Start with [theme dependencies and login
+screen settings](GRAPHITE.md), then follow the desktop restore steps below.
+
 ## Layout
 
 Each top-level directory is a package whose contents mirror `$HOME`
