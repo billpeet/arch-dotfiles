@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "local.graphite.monitor",
+    "Name": "Graphite System Monitor",
+    "Description": "CPU, memory and GPU mini graphs with temperatures and Ethernet traffic",
+    "Category": "System Information",
+    "Icon": "utilities-system-monitor",
+    "License": "GPL-2.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

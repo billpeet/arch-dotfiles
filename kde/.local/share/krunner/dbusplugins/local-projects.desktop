@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Service
+Name=Local Projects
+Comment=Open checkouts and worktrees in VS Code, Ghostty or Dolphin
+Icon=folder-development
+X-KDE-PluginInfo-Name=local-projects
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=local.graphite.Projects
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=4
+X-Plasma-Runner-Match-Regex=(?i)^(repo($| +)|term +|folder +)
+X-Plasma-Runner-Syntaxes=repo :q:,term :q:,folder :q:
+X-Plasma-Runner-Syntax-Descriptions=Open project :q: in VS Code,Open Ghostty in project :q:,Show project :q: in Dolphin

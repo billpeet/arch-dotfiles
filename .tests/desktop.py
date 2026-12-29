@@ -1,0 +1,81 @@
+"""Check the restored desktop in the disposable HOME created by test-install.sh."""
+from configparser import ConfigParser
+import json
+from pathlib import Path
+import shlex
+import xml.etree.ElementTree as ET
+
+import dbus
+
+home = Path.home()
+config = home / ".config"
+data = home / ".local/share"
+
+
+def settings(filename):
+    parser = ConfigParser(interpolation=None, delimiters=("=",), strict=False)
+    parser.optionxform = str
+    parser.read(config / filename)
+    return parser
+
+
+layout = settings("plasma-org.kde.plasma.desktop-appletsrc")
+for panel, screen in ((28, 0), (36, 1)):
+    prefix = f"Containments][{panel}"
+    assert layout.getint(prefix, "lastScreen") == screen
+    ids = layout[prefix + "][General"]["AppletOrder"].split(";")
+    plugins = [layout[f"{prefix}][Applets][{n}"]["plugin"] for n in ids]
+    expected = ["org.kde.plasma.kickoff", "org.kde.plasma.appmenu",
+                "local.graphite.workspaces", "org.kde.plasma.panelspacer",
+                "local.graphite.nowplaying", "org.kde.plasma.panelspacer"]
+    if screen:
+        expected.append("local.graphite.monitor")
+    expected.extend(["local.graphite.weather", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock"])
+    assert plugins == expected, plugins
+    for plugin in plugins:
+        if plugin.startswith("local."):
+            folder = data / "plasma/plasmoids" / plugin
+            assert folder.is_symlink()
+            assert json.loads((folder / "metadata.json").read_text())["KPlugin"]["Id"] == plugin
+            assert (folder / "contents/ui/main.qml").is_file()
+
+assert not (data / "plasma/plasmoids/local.graphite.weather/contents/ui/Location.qml").exists()
+assert settings("graphite-panel.ini")["Weather"]["City"] == '"Example, City"'
+assert settings("graphite-panel.ini").getfloat("Weather", "Longitude") == 2.5
+assert settings("plasmanotifyrc")["Applications][example"]["ShowPopups"] == "false"
+assert settings("plasmanotifyrc").getint("Notifications", "PopupTimeout") == 4000
+assert settings("klipperrc").getint("General", "MaxClipItems") == 100
+assert settings("klipperrc").getboolean("General", "SaveImages")
+assert settings("krunnerrc").getboolean("Plugins", "local-projectsEnabled")
+assert settings("dolphinrc")["VersionControl"]["enabledPlugins"] == "Git"
+assert settings("dolphinrc")["General"]["LocalOnly"] == "keep"
+assert settings("kglobalshortcutsrc")["plasmashell"]["toggle do not disturb"].startswith("Meta+Shift+N,")
+for name in ("plasmanotifyrc", "klipperrc", "dolphinrc", "krunnerrc", "graphite-panel.ini"):
+    assert not (config / name).is_symlink()
+    assert (config / name).stat().st_mode & 0o077 == 0
+assert (data / "kio/servicemenus/local-open-vscode.desktop").stat().st_mode & 0o100
+places = ET.parse(data / "user-places.xbel")
+urls = [entry.get("href") for entry in places.findall("bookmark")]
+for path in ("src", "Projects", "Projects/worktrees"):
+    assert urls.count((home / path).as_uri()) == 1
+assert "remote:/" in urls
+assert places.findtext("bookmark/title") == "My source"
+
+# Exercise D-Bus activation and search only. Never launch any desktop application.
+service = data / "dbus-1/services/local.graphite.Projects.service"
+runner = home / ".local/libexec/krunner-projects.py"
+assert shlex.split(service.read_text().split("Exec=")[1]) == ["/usr/bin/python", "-I", str(runner)]
+repo = home / "src/Example"
+admin = repo / ".git/worktrees/feature"
+tree = home / "Projects/worktrees/sample"
+admin.mkdir(parents=True, exist_ok=True)
+tree.mkdir(parents=True, exist_ok=True)
+(admin / "HEAD").write_text("ref: refs/heads/demo\n")
+(admin / "gitdir").write_text(str(tree / ".git") + "\n")
+(tree / ".git").write_text(f"gitdir: {admin}\n")
+api = dbus.Interface(dbus.SessionBus().get_object("local.graphite.Projects", "/runner"), "org.kde.krunner1")
+for verb in ("repo", "term", "folder"):
+    hits = api.Match(verb + " example")
+    assert hits[0][0] == f"{verb}|{repo}" and hits[1][0] == f"{verb}|{tree}"
+assert api.Match("repo demo")[0][0] == f"repo|{tree}"
+assert not api.Match("unrelated")

@@ -1,0 +1,7 @@
+[General]
+MaxClipItems=100
+SaveImages=true
+KeepClipboardContents=true
+SaveSelection=false
+SyncClipboards=false
+URLGrabberEnabled=false

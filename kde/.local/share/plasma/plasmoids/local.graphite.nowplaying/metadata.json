@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "local.graphite.nowplaying",
+    "Name": "Now Playing",
+    "Description": "Current player, track and transport controls.",
+    "Category": "Utilities",
+    "Icon": "media-playback-start",
+    "License": "GPL-2.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
