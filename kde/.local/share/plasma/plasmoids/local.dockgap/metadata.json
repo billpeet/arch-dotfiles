@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "local.dockgap",
+    "Name": "Dock spacing",
+    "Description": "Leave 8 pixels above and below an always-visible floating bottom dock.",
+    "Icon": "align-vertical-center",
+    "Category": "Utilities",
+    "Version": "1.0",
+    "License": "GPL-2.0-or-later"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

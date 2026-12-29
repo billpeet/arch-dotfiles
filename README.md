@@ -13,7 +13,7 @@ Each top-level directory is a package whose contents mirror `$HOME`
 | `git`        | `.gitconfig`                                                |
 | `npm`        | `.npmrc` (global prefix only — no tokens)                   |
 | `gh`         | GitHub CLI config (`hosts.yml` with auth is **not** tracked) |
-| `ghostty`    | Ghostty config + systemd startup-race override              |
+| `ghostty`    | Ghostty, Starship, Bash history search and Git completion              |
 | `fontconfig` | `fonts.conf`                                                |
 | `xdg`        | `mimeapps.list`, `user-dirs.dirs`                           |
 | `kde`        | Plasma/KWin/theme/shortcuts/panel layout + KDE app configs  |
@@ -26,12 +26,11 @@ Each top-level directory is a package whose contents mirror `$HOME`
 ./install.sh            # link everything
 ./install.sh kde bash   # link specific packages
 ./install.sh -n         # dry run
-./install.sh status     # check every managed file is still a symlink
+./install.sh status     # check links and rendered layouts
 ```
 
-Files are linked individually (not whole directories), so app state in
-`~/.config` never ends up in the repo. Anything already in the way that
-differs from the repo is backed up to `~/.dotfiles-backup/<timestamp>/`.
+Most files are linked individually. The installer backs up differing files
+to `~/.dotfiles-backup/<timestamp>/`. Review the dry run first.
 
 KConfig (all KDE apps) writes *through* symlinks, so changes made in System
 Settings land straight in this repo — just `git diff` and commit. Some
@@ -43,12 +42,36 @@ KDE packages (global themes etc.) must be linked as whole directories
 (KPackage rejects files that symlink outside the package), so those
 directories contain a `.link-whole-dir` marker that `install.sh` honours.
 
-Extra packages the config expects:
+## Restore the desktop
+
+Install the prerequisites on a current Arch Plasma 6 system.
 
 ```sh
-sudo pacman -S inter-font ttf-jetbrains-mono-nerd   # default UI/mono fonts
-yay -S plasma6-applets-plasmusic-toolbar             # now-playing widget in the top bar
+sudo pacman -S --needed python git ghostty starship inter-font ttf-jetbrains-mono-nerd
 ```
+
+1. Sign in once, set up two side-by-side displays with the left display primary,
+   then log out of Plasma. Use a text console to avoid Plasma overwriting the
+   panel layout on exit.
+2. From the desired branch run `./install.sh -n bash ghostty kde`. Review the
+   app preferences, shortcuts and panels that will be replaced. For just the
+   terminal, use `./install.sh bash ghostty`.
+3. Run `./install.sh bash ghostty kde`, then `./install.sh status bash ghostty kde`.
+   Sign back in. Dock launchers for optional applications such as Helium,
+   PeetMail, T3 Code, Teams, ZapZap and Signal require those applications.
+
+The two top bars and floating docks include the local `local.dockgap` widget.
+The four desktops share a 60/40 split on the left and a full-height pane next
+to stacked panes on the right. Meta+W opens Overview, Meta+G shows the grid
+and Meta+Shift+F1 through F4 send windows to individual desktops.
+
+`plasma-layout.py` renders `.in` files as private local copies. It reads the
+activity and output IDs from the target account and reuses its first four
+desktop IDs where possible. Keep edits to these layouts in the templates.
+For multiple saved monitor pairs or activities, set `PLASMA_OUTPUTS` to the
+comma-separated left and right UUIDs from `~/.config/kwinoutputconfig.json`
+and `PLASMA_ACTIVITY` to the UUID from `~/.config/kactivitymanagerdrc`.
+Restoring replaces the current panel layout for the account.
 
 ## Themes live on branches
 

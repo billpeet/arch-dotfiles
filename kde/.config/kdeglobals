@@ -133,6 +133,7 @@ ForegroundPositive=39,174,96
 ForegroundVisited=155,89,182
 
 [General]
+BrowserApplication=helium.desktop
 ColorScheme=BreezeDark
 ColorSchemeHash=27363f5706202c1c8261fbda7381ddaab8ad48f3
 TerminalApplication=/usr/bin/ghostty --gtk-single-instance=true
@@ -144,6 +145,7 @@ smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [KDE]
+AnimationDurationFactor=0.8
 contrast=4
 frameContrast=0.2
 

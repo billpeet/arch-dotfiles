@@ -1,2 +1,9 @@
 [General]
-Order=steam
+Order=peetmail-launcher
+
+[peetmail-launcher]
+Description=Match PeetMail windows to the installed launcher
+desktopfile=com.peetsoftware.peetmail
+desktopfilerule=2
+wmclass=peetmail
+wmclassmatch=1

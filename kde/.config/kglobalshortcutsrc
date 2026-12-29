@@ -1,11 +1,21 @@
-[ActivityManager]
-_k_friendly_name=Activity Manager
-switch-to-activity-59f2e46f-311a-4473-bafc-7946374bf6c9=none,none,Switch to activity "Default"
-
 [KDE Keyboard Layout Switcher]
-Switch to Last-Used Keyboard Layout=Meta+Alt+L,Meta+Alt+L,Switch to Last-Used Keyboard Layout
-Switch to Next Keyboard Layout=Meta+Alt+K,Meta+Alt+K,Switch to Next Keyboard Layout
+Switch to Last-Used Keyboard Layout=Meta+Alt+L,Meta+Alt+L,
+Switch to Next Keyboard Layout=Meta+Alt+K,Meta+Alt+K,
 _k_friendly_name=Keyboard Layout Switcher
+
+[ai.wispr.Flow]
+_k_friendly_name=Wispr Flow
+copy_last_text:160+164+88=Alt+Shift+X,Alt+Shift+X,Copy the last dictation
+lens:162+32+91=Meta+Ctrl+Space,Meta+Ctrl+Space,Voice command while held
+open_meeting_recorder:164+77+91=Meta+Alt+M,Meta+Alt+M,Open Notetaker
+paste_last_text:160+164+90=Alt+Shift+Z,Alt+Shift+Z,Paste the last dictation
+popo:160+162+32=Ctrl+Shift+Space,Ctrl+Shift+Space,Start or stop hands-free dictation
+ptt:162+32=Ctrl+Space,Ctrl+Space,Dictate while held
+ptt:20=CapsLock,CapsLock,Dictate while held
+
+[ai.wispr.Flow.Dictation]
+_k_friendly_name=Wispr Flow (while dictating)
+dismiss:27=Esc,Esc,Cancel the dictation
 
 [kmix]
 _k_friendly_name=Audio Volume
@@ -154,7 +164,7 @@ Window Resize=none,none,Resize Window
 Window Restore=Meta+Backspace,Meta+Backspace,Restore Window
 Window Shrink Horizontal=none,none,Shrink Window Horizontally
 Window Shrink Vertical=none,none,Shrink Window Vertically
-Window to Desktop 1=none,none,Window to Desktop 1
+Window to Desktop 1=Meta+Shift+F1,none,Window to Desktop 1
 Window to Desktop 10=none,none,Window to Desktop 10
 Window to Desktop 11=none,none,Window to Desktop 11
 Window to Desktop 12=none,none,Window to Desktop 12
@@ -165,15 +175,15 @@ Window to Desktop 16=none,none,Window to Desktop 16
 Window to Desktop 17=none,none,Window to Desktop 17
 Window to Desktop 18=none,none,Window to Desktop 18
 Window to Desktop 19=none,none,Window to Desktop 19
-Window to Desktop 2=none,none,Window to Desktop 2
+Window to Desktop 2=Meta+Shift+F2,none,Window to Desktop 2
 Window to Desktop 20=none,none,Window to Desktop 20
 Window to Desktop 21=none,none,Window to Desktop 21
 Window to Desktop 22=none,none,Window to Desktop 22
 Window to Desktop 23=none,none,Window to Desktop 23
 Window to Desktop 24=none,none,Window to Desktop 24
 Window to Desktop 25=none,none,Window to Desktop 25
-Window to Desktop 3=none,none,Window to Desktop 3
-Window to Desktop 4=none,none,Window to Desktop 4
+Window to Desktop 3=Meta+Shift+F3,none,Window to Desktop 3
+Window to Desktop 4=Meta+Shift+F4,none,Window to Desktop 4
 Window to Desktop 5=none,none,Window to Desktop 5
 Window to Desktop 6=none,none,Window to Desktop 6
 Window to Desktop 7=none,none,Window to Desktop 7
@@ -200,13 +210,13 @@ view_zoom_out=Meta+-,Meta+-,Zoom Out
 [kwin][$InverseAction]
 Cycle Overview Opposite=Cycle Overview
 Decrease Opacity=Increase Opacity
-MoveZoomDown=MoveZoomUp
 MoveZoomRight=MoveZoomLeft
-Switch One Desktop Up=Switch One Desktop Down
-Switch One Desktop to the Right=Switch One Desktop to the Left
-Switch Window Down=Switch Window Up
+MoveZoomUp=MoveZoomDown
+Switch One Desktop Down=Switch One Desktop Up
+Switch One Desktop to the Left=Switch One Desktop to the Right
 Switch Window Right=Switch Window Left
-Switch to Next Desktop=Switch to Previous Desktop
+Switch Window Up=Switch Window Down
+Switch to Previous Desktop=Switch to Next Desktop
 Switch to Previous Screen=Switch to Next Screen
 Switch to Screen Below=Switch to Screen Above
 Switch to Screen to the Right=Switch to Screen to the Left
@@ -214,18 +224,18 @@ Walk Through Windows=Walk Through Windows (Reverse)
 Walk Through Windows Alternative=Walk Through Windows Alternative (Reverse)
 Walk Through Windows of Current Application=Walk Through Windows of Current Application (Reverse)
 Walk Through Windows of Current Application Alternative (Reverse)=Walk Through Windows of Current Application Alternative
-Window Grow Horizontal=Window Shrink Horizontal
 Window Grow Vertical=Window Shrink Vertical
 Window Lower=Window Raise
 Window One Desktop Up=Window One Desktop Down
 Window One Desktop to the Left=Window One Desktop to the Right
 Window One Screen Down=Window One Screen Up
-Window One Screen to the Right=Window One Screen to the Left
+Window One Screen to the Left=Window One Screen to the Right
 Window Pack Down=Window Pack Up
-Window Pack Right=Window Pack Left
-Window to Previous Desktop=Window to Next Desktop
+Window Pack Left=Window Pack Right
+Window Shrink Horizontal=Window Grow Horizontal
+Window to Next Desktop=Window to Previous Desktop
 Window to Previous Screen=Window to Next Screen
-view_zoom_out=view_zoom_in
+view_zoom_in=view_zoom_out
 
 [mediacontrol]
 _k_friendly_name=Media Controller
@@ -274,8 +284,6 @@ activate task manager entry 6=Meta+6,Meta+6,Activate Task Manager Entry 6
 activate task manager entry 7=Meta+7,Meta+7,Activate Task Manager Entry 7
 activate task manager entry 8=Meta+8,Meta+8,Activate Task Manager Entry 8
 activate task manager entry 9=Meta+9,Meta+9,Activate Task Manager Entry 9
-activate widget 29=none,none,Activate Icons-and-Text Task Manager Widget
-activate widget 33=none,none,Activate Application Launcher Widget
 clear history=none,none,Clear Notification History
 clear-history=none,none,Clear Clipboard History
 clipboard_action=none,none,Toggle Automatic Popping Up of Action Menu
@@ -295,3 +303,12 @@ show-on-mouse-pos=Meta+V,Meta+V,Show Clipboard Items at Mouse Position
 switch to next activity=none,none,Switch to Next Activity
 switch to previous activity=none,none,Switch to Previous Activity
 toggle do not disturb=none,none,Toggle do not disturb
+
+[services][com.mitchellh.ghostty.desktop]
+_launch=Ctrl+Alt+T\tMeta+Return
+
+[services][org.kde.konsole.desktop]
+_launch=none
+
+[services][org.kde.krunner.desktop]
+_launch=Search\tAlt+Space\tAlt+F2\tMeta+Space

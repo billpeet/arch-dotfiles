@@ -94,8 +94,15 @@ status_file() {
 while read -r pkg; do
     [[ -d $DOTFILES/$pkg ]] || { echo "no such package: $pkg" >&2; exit 1; }
     echo "[$pkg]"
+    if [[ $pkg == kde ]]; then
+        layout_mode=$MODE
+        if ((DRY_RUN)); then layout_mode=dry-run; fi
+        python3 "$DOTFILES/plasma-layout.py" "$layout_mode" "$BACKUP_DIR"
+    fi
     while IFS= read -r -d '' src; do
         rel=${src#"$DOTFILES/$pkg/"}
+        # The layout helper renders these as local files, never as links.
+        if [[ $pkg == kde && $rel == .config/*.in ]]; then continue; fi
         "${MODE}_file" "$src" "$HOME/$rel" "$rel"
     done < <(find "$DOTFILES/$pkg" -mindepth 1 \
                  \( -type d -exec test -e '{}/.link-whole-dir' \; -prune -print0 \) \
