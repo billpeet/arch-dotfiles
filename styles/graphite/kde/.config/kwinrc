@@ -1,0 +1,17 @@
+[Effect-blur]
+BlurStrength=9
+
+[Effect-scale]
+InScale=0.95
+OutScale=0.95
+
+[Plugins]
+magiclampEnabled=true
+squashEnabled=false
+
+[org.kde.kdecoration2]
+BorderSize=Normal
+BorderSizeAuto=false
+ButtonsOnLeft=MSE
+ButtonsOnRight=HIAX
+library=org.kde.klassy

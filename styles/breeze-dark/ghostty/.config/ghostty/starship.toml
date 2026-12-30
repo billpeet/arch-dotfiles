@@ -1,0 +1,7 @@
+[palettes.style]
+accent = 'blue'
+branch = 'purple'
+changes = 'yellow'
+muted = 'white'
+error = 'red'
+success = 'green'

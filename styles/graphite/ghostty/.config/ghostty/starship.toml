@@ -1,0 +1,7 @@
+[palettes.style]
+accent = '#94bff3'
+branch = '#ccbedd'
+changes = '#e7c58e'
+muted = '#b4b9c0'
+error = '#f19f9f'
+success = '#b9d5b1'

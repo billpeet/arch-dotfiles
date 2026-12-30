@@ -1,0 +1,3 @@
+# Slight see-through background (1 = solid). KWin blurs what is behind it.
+background-opacity = 0.92
+background-blur = true

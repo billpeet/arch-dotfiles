@@ -1,0 +1,49 @@
+# Keep slow working-tree scans from delaying the next prompt.
+command_timeout = 150
+
+# The style adds [palettes.style] to the end of this file.
+palette = 'style'
+
+# Keep the path visible across checkouts and linked worktrees.
+format = '$directory$git_branch$git_commit$git_state$git_status$cmd_duration$status$line_break$character'
+add_newline = false
+
+[directory]
+style = 'bold accent'
+truncate_to_repo = false
+truncation_length = 4
+truncation_symbol = '…/'
+
+[git_branch]
+format = '[$symbol$branch]($style) '
+style = 'branch'
+symbol = ' '
+truncation_length = 42
+only_attached = true
+
+[git_commit]
+format = '[@$hash]($style) '
+style = 'branch'
+
+[git_status]
+style = 'changes'
+modified = '!$count'
+staged = '+$count'
+untracked = '?$count'
+deleted = '✘$count'
+ahead = '↑$count'
+behind = '↓$count'
+
+[cmd_duration]
+min_time = 2000
+format = '[$duration]($style) '
+style = 'muted'
+
+[status]
+disabled = false
+format = '[exit $status]($style) '
+style = 'bold error'
+
+[character]
+success_symbol = '[❯](bold success)'
+error_symbol = '[❯](bold error)'

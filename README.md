@@ -2,47 +2,87 @@
 
 Arch + KDE Plasma 6 (Wayland).
 
-This is the **Graphite** branch. Start with [theme dependencies and login
-screen settings](GRAPHITE.md), then follow the desktop restore steps below.
-
 ## Layout
 
-Each top-level directory is a package whose contents mirror `$HOME`
-(GNU Stow layout):
+Settings are in three layers. A later layer wins over an earlier one, key by key.
 
-| Package      | What                                                        |
-|--------------|-------------------------------------------------------------|
-| `bash`       | `.bashrc`, `.bash_profile`                                  |
-| `git`        | `.gitconfig`                                                |
-| `npm`        | `.npmrc` (global prefix only — no tokens)                   |
-| `gh`         | GitHub CLI config (`hosts.yml` with auth is **not** tracked) |
-| `ghostty`    | Ghostty, Starship, Bash history search and Git completion              |
-| `fontconfig` | `fonts.conf`                                                |
-| `xdg`        | `mimeapps.list`, `user-dirs.dirs`                           |
-| `kde`        | Plasma/KWin/theme/shortcuts/panel layout + KDE app configs  |
-| `polycode`   | PolyCode AppImage launcher + icon (AppImage itself not tracked) |
-| `elecwhat`   | ElecWhat launcher override using the official WhatsApp icon (copy of the packaged `.desktop`; re-sync if `elecwhat-bin` changes it) |
+| Layer | What goes in it | Choices |
+|---|---|---|
+| `base/` | Anything that should stay when the look changes: shortcuts, default apps, fonts, notifications, clipboard, virtual desktops, shell, panel widgets | always used |
+| `styles/<name>/` | The look: colours, icons, cursor, window decoration, blur and animations, wallpaper, terminal palette | `graphite`, `breeze-dark` |
+| `screens/<name>/` | What depends on the monitors: panels, docks and their launchers, tiling | `dual`, `triple` |
+
+Each layer holds packages whose contents mirror `$HOME`:
+
+| Package | What |
+|---|---|
+| `bash` | `.bashrc`, `.bash_profile` |
+| `git` | `.gitconfig` |
+| `npm` | `.npmrc` (global prefix only, no tokens) |
+| `gh` | GitHub CLI config (`hosts.yml` with auth is **not** tracked) |
+| `ghostty` | Ghostty, Starship, Bash history search and Git completion |
+| `fontconfig` | `fonts.conf` |
+| `xdg` | `mimeapps.list`, `user-dirs.dirs` |
+| `kde` | Plasma, KWin, shortcuts, panels and KDE app settings |
+| `peetmail` | PeetMail as the default mail app, and its window rule |
+| `polycode` | PolyCode AppImage launcher and icon (AppImage itself not tracked) |
+| `elecwhat` | ElecWhat launcher override using the official WhatsApp icon (copy of the packaged `.desktop`; re-sync if `elecwhat-bin` changes it) |
 
 ## Install
 
 ```sh
-./install.sh            # link everything
-./install.sh kde bash   # link specific packages
-./install.sh -n         # dry run
-./install.sh status     # check links and rendered layouts
+./install.sh -n --style graphite --screens dual bash ghostty kde   # first time: show the plan
+./install.sh --style graphite --screens dual bash ghostty kde      # first time: do it
+./install.sh                      # again, with the saved choices
+./install.sh --style breeze-dark  # change the look only
+./install.sh status               # what differs from the repo, and which file sets it
+./install.sh capture              # copy changed KDE settings back into the repo
+./test-install.sh                 # test everything in disposable home folders
 ```
 
-Most files are linked individually. The installer backs up differing files
-to `~/.dotfiles-backup/<timestamp>/`. Review the dry run first.
+The style, screens and packages are saved in `~/.config/dotfiles.ini`, which stays
+on the machine. Leave out the packages the first time to install all of them,
+including `git` and its identity. Replaced files go to `~/.dotfiles-backup/<timestamp>/`.
 
-Some programs write through symlinks. Review `git diff` for private data
-before committing. Others replace a link with a regular file when saving.
-`./install.sh status` flags these as `UNLINKED`. The KDE installer renders
-files ending in `.in` as local copies. Edit the templates to share changes.
+Plasma overwrites the panels and shortcuts when it exits. If they need changing while
+it is running, the installer leaves them and says `waiting`. Log out, sign in on a text
+console and run `./install.sh` again to finish. A new style's colours, icons and
+decoration also need a fresh login.
 
-KDE packages (global themes etc.) must be linked as whole directories
-(KPackage rejects files that symlink outside the package), so those
-directories contain a `.link-whole-dir` marker that `install.sh` honours.
+How files are installed:
+
+- **KDE settings** (`.config` in `kde` and `peetmail`) are merged into ordinary local
+  files. Settings that aren't in the repo are left alone, and private state that
+  Plasma writes never reaches the repo. Changing style removes the keys the old style
+  set, unless you have changed them since.
+- **`.toml` files** are joined in layer order.
+- **Everything else** is a symlink. Some programs write through symlinks, so review
+  `git diff` for private data before committing.
+- **Folders with a `.link-whole-dir` file** are linked whole, because KPackage rejects
+  files that link outside the package.
+
+## Changing things
+
+Change a setting in System Settings, then run `./install.sh capture`. It updates keys
+that are already tracked, in whichever layer sets them. To track a new key, add it to
+the right layer by hand. The test is: **would I still want this with a different look?**
+If yes it goes in `base/`, or in `screens/` if it depends on the monitors.
+
+One file can be in several layers. `kdeglobals` has the default browser and fonts in
+`base/` and the colours in `styles/`. A style can also override anything in `base/`,
+such as the fonts.
+
+To make a new style, copy an existing one:
+
+1. `cp -r styles/breeze-dark styles/<name>`.
+2. Edit its settings. `starship.toml` must define every colour name in `[palettes.style]`.
+3. List a wallpaper for each screen layout in `style.ini`, or leave it out to use Plasma's.
+4. `./install.sh --style <name>`.
+
+To make a new screen layout, copy one of `screens/` and list its screens from left to
+right in `screens.ini`, with their priorities from Display Configuration. Settings can
+use `@LEFT@`-style names for the displays, `@WALLPAPER_LEFT@` for the style's wallpaper,
+and `@ACTIVITY@`, `@DESKTOP_1@` to `@DESKTOP_4@` and `@HOME_URL@`.
 
 ## Restore the desktop
 
@@ -54,34 +94,23 @@ sudo pacman -S --needed python-dbus python-gobject ksystemstats libksysguard
 sudo pacman -S --needed dolphin dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
 ```
 
-1. Sign in once, set up two side-by-side displays with the left display primary,
-   open Dolphin once to initialise Places, then log out of Plasma.
-   Use a text console to avoid Plasma overwriting the
-   panel layout on exit.
-2. From the desired branch run `./install.sh -n bash ghostty kde`. Review the
-   app preferences, shortcuts and panels that will be replaced. For just the
-   terminal, use `./install.sh bash ghostty`.
-3. Run `./install.sh bash ghostty kde`, then `./install.sh status bash ghostty kde`.
-   Sign back in. Dock launchers for optional applications such as Helium,
-   PeetMail, T3 Code, Teams, ZapZap and Signal require those applications.
+1. Install what the style needs. For Graphite, see [its notes](styles/graphite/README.md).
+2. Sign in once and set the display priorities to match `screens/<name>/screens.ini`.
+   Open Dolphin once to initialise Places, then log out and use a text console.
+3. Run the first-time install above with `-n` and review the plan, then run it for real.
+4. Sign back in. Dock launchers for optional applications such as Helium, PeetMail,
+   T3 Code, Teams, ZapZap and Signal require those applications.
 
-The two top bars and floating docks include the local `local.dockgap` widget.
-The four desktops share a 60/40 split on the left and a full-height pane next
-to stacked panes on the right. Meta+W opens Overview, Meta+G shows the grid
-and Meta+Shift+F1 through F4 send windows to individual desktops.
-
-`plasma-layout.py` renders `.in` files as private local copies. It reads the
-activity and output IDs from the target account and reuses its first four
-desktop IDs where possible. Keep edits to these layouts in the templates.
-For multiple saved monitor pairs or activities, set `PLASMA_OUTPUTS` to the
-comma-separated left and right UUIDs from `~/.config/kwinoutputconfig.json`
-and `PLASMA_ACTIVITY` to the UUID from `~/.config/kactivitymanagerdrc`.
-Restoring replaces the current panel layout for the account.
+If KWin remembers several matching monitor setups or there are several activities, set
+`PLASMA_OUTPUTS` to the comma-separated display UUIDs from left to right, from
+`~/.config/kwinoutputconfig.json`, and `PLASMA_ACTIVITY` to the UUID from
+`~/.config/kactivitymanagerdrc`. If the current panels don't match the layout, they are
+replaced.
 
 ## Panels and productivity
 
-Both top bars include a desktop picker, media controls that hide when idle,
-and weather. The right bar also includes CPU, memory and GPU graphs. Click
+The main top bars include a desktop picker, media controls that hide when idle,
+and weather. One also has CPU, memory and GPU graphs. Click
 the graphs for temperatures, 60 seconds of activity and network rates.
 The installer detects the CPU and default network interface where possible.
 Override `Processor` and `Interface` under `[Monitor]` in the private file
@@ -118,30 +147,15 @@ They display times in the desktop's local time zone. Keep the file private.
   `~/src`, `~/Projects` and `~/Projects/worktrees` as needed.
   If Places was skipped, open Dolphin once and repeat the KDE install.
 
-Run `./test-install.sh` to check a clean install and an upgrade in disposable
-home directories. The project search test uses a private D-Bus session.
-
-## Themes live on branches
-
-`master` holds everything that isn't the look: layout, panels, shortcuts,
-fonts, app configs. Colour schemes, global themes, icons, cursors, wallpaper
-and terminal colours live on `rice/<name>` branches (e.g. `rice/catppuccin`)
-that sit on top of master. Make config changes on master and merge master
-into the rice branch; keep only theming commits on the rice branch.
-
-## Adding a file
-
-```sh
-mkdir -p kde/.config
-mv ~/.config/somerc kde/.config/
-./install.sh kde
-```
+Meta+W opens Overview, Meta+G shows the grid and Meta+Shift+F1 through F4 send windows
+to individual desktops. The widgets keep their original `local.graphite` names but
+belong to `base/` and follow the colour scheme's focus colour.
 
 ## Deliberately not tracked
 
 - Secrets: `~/.ssh`, `~/.gnupg`, `gh/hosts.yml`, `opencode/service.json`
 - Machine/hardware-specific: `kwinoutputconfig.json` (monitor layout)
-- Local state including `graphite-panel.ini`, `kactivitymanagerd-*`, `kconf_updaterc`,
+- Local state including `dotfiles.ini`, `graphite-panel.ini`, `kactivitymanagerd-*`, `kconf_updaterc`,
   `baloofilerc`, `session/`, `user-places.xbel`, `kdedefaults/`
 - Generated by Plasma from `kdeglobals`: `gtk-3.0/`, `gtk-4.0/`,
   `.gtkrc-2.0`, `xsettingsd/` (re-apply the theme in System Settings to

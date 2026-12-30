@@ -1,6 +1,7 @@
 """Check the restored desktop in the disposable HOME created by test-install.sh."""
 from configparser import ConfigParser
 import json
+import os
 from pathlib import Path
 import shlex
 import xml.etree.ElementTree as ET
@@ -20,7 +21,17 @@ def settings(filename):
 
 
 layout = settings("plasma-org.kde.plasma.desktop-appletsrc")
-for panel, screen in ((28, 0), (36, 1)):
+# Plasma numbers screens by priority. The last bar in each list also has the monitor.
+if os.environ["SCREENS"] == "dual":
+    bars = ((28, 0), (36, 1))
+    places = {1: 0, 2: 1, 3: 0, 32: 1}
+    images = {1: "st-moritz-left.png", 2: "st-moritz-right.png"}
+else:
+    # 0 is the centre, 1 the portrait on the right, 2 the left.
+    bars = ((28, 2), (36, 0))
+    places = {1: 0, 2: 1, 69: 2, 32: 0, 76: 1, 3: 2, 70: 1}
+    images = {1: "st-moritz-3-centre.jpg", 2: "st-moritz-3-portrait.jpg", 69: "st-moritz-3-left.jpg"}
+for panel, screen in bars:
     prefix = f"Containments][{panel}"
     assert layout.getint(prefix, "lastScreen") == screen
     ids = layout[prefix + "][General"]["AppletOrder"].split(";")
@@ -28,7 +39,7 @@ for panel, screen in ((28, 0), (36, 1)):
     expected = ["org.kde.plasma.kickoff", "org.kde.plasma.appmenu",
                 "local.graphite.workspaces", "org.kde.plasma.panelspacer",
                 "local.graphite.nowplaying", "org.kde.plasma.panelspacer"]
-    if screen:
+    if panel == bars[-1][0]:
         expected.append("local.graphite.monitor")
     expected.extend(["local.graphite.weather", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock"])
     assert plugins == expected, plugins
@@ -38,6 +49,16 @@ for panel, screen in ((28, 0), (36, 1)):
             assert folder.is_symlink()
             assert json.loads((folder / "metadata.json").read_text())["KPlugin"]["Id"] == plugin
             assert (folder / "contents/ui/main.qml").is_file()
+
+for number, screen in places.items():
+    assert layout.getint(f"Containments][{number}", "lastScreen") == screen
+for number, name in images.items():
+    image = layout[f"Containments][{number}][Wallpaper][org.kde.image][General"]["Image"]
+    assert image.endswith("/" + name), image
+    assert (home / "Pictures/Wallpapers/Panoramas/Displays" / name).is_file()
+for prefix in (h for h in layout.sections() if h.endswith("][General") and "AppletOrder" in layout[h]):
+    for n in layout[prefix]["AppletOrder"].split(";"):
+        assert layout.has_section(prefix.removesuffix("][General") + f"][Applets][{n}"), (prefix, n)
 
 assert not (data / "plasma/plasmoids/local.graphite.weather/contents/ui/Location.qml").exists()
 assert settings("graphite-panel.ini")["Weather"]["City"] == '"Example, City"'
@@ -50,7 +71,7 @@ assert settings("krunnerrc").getboolean("Plugins", "local-projectsEnabled")
 assert settings("dolphinrc")["VersionControl"]["enabledPlugins"] == "Git"
 assert settings("dolphinrc")["General"]["LocalOnly"] == "keep"
 assert settings("kglobalshortcutsrc")["plasmashell"]["toggle do not disturb"].startswith("Meta+Shift+N,")
-for name in ("plasmanotifyrc", "klipperrc", "dolphinrc", "krunnerrc", "graphite-panel.ini"):
+for name in ("kdeglobals", "kglobalshortcutsrc", "plasmanotifyrc", "klipperrc", "dolphinrc", "krunnerrc", "graphite-panel.ini"):
     assert not (config / name).is_symlink()
     assert (config / name).stat().st_mode & 0o077 == 0
 assert (data / "kio/servicemenus/local-open-vscode.desktop").stat().st_mode & 0o100
