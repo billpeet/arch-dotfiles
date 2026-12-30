@@ -8,3 +8,6 @@ window-padding-y = 10
 window-padding-balance = true
 cursor-style = bar
 mouse-hide-while-typing = true
+
+# Install Ghostty's terminfo on SSH hosts, or fall back to xterm-256color.
+shell-integration-features = ssh-env,ssh-terminfo
