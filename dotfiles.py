@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
@@ -33,6 +34,7 @@ STATE = HOME / ".local/state/dotfiles/applied.json"
 BACKUP = HOME / ".dotfiles-backup" / datetime.now().strftime("%Y%m%d-%H%M%S")
 SETTINGS = {"kde", "peetmail"}
 PANELS = "plasma-org.kde.plasma.desktop-appletsrc"
+NOT_PACKAGES = {"login", "screens", "setup"}
 # Plasma keeps these in memory and writes them back over ours when it exits.
 HELD_BY_PLASMA = {PANELS, "plasmashellrc", "kglobalshortcutsrc"}
 PLACEHOLDER = re.compile(r"@([A-Z][A-Z0-9_]*)@")
@@ -101,7 +103,10 @@ def edit(text, wanted, unwanted=None):
 
 
 def layers(style, screens):
-    return [REPO / "base", REPO / "styles" / style, REPO / "screens" / screens]
+    stack = [REPO / "base", REPO / "styles" / style, REPO / "screens" / screens]
+    # A style can adjust the panels of one screen layout.
+    extra = REPO / "styles" / style / "screens" / screens
+    return [*stack, extra] if extra.is_dir() else stack
 
 
 def names(folder):
@@ -110,7 +115,7 @@ def names(folder):
 
 def packages(stack):
     return sorted({p.name for layer in stack for p in layer.iterdir()
-                   if p.is_dir() and p.name != "login"})
+                   if p.is_dir() and p.name not in NOT_PACKAGES})
 
 
 def sources(stack, package):
@@ -259,7 +264,7 @@ class Installer:
         self.mode, self.stack, self.replacements, self.state = mode, stack, replacements, state
         self.held = []
         runtime = Path(os.getenv("XDG_RUNTIME_DIR", "/nonexistent"))
-        self.plasma_running = any(runtime.glob("wayland-[0-9]*"))
+        self.busy = HELD_BY_PLASMA if any(runtime.glob("wayland-[0-9]*")) else set()
 
     def backup(self, dest):
         saved = BACKUP / dest.relative_to(HOME)
@@ -305,7 +310,7 @@ class Installer:
         if self.mode == "status":
             print("differs " if dest.exists() else "missing ", rel)
             return True
-        if self.plasma_running and dest.name in HELD_BY_PLASMA:
+        if dest.name in self.busy:
             print("waiting ", rel)
             self.held.append(rel)
             return False
@@ -466,9 +471,54 @@ def project_places(original):
     return doc.toxml() + "\n"
 
 
+class Restyle:
+    """Change the look of the running desktop. Stops the panels and wallpaper meanwhile."""
+    SHELL = "plasma-plasmashell.service"
+    # Palette, widget style, icons and cursor, as KGlobalSettings numbers them.
+    CHANGES = (0, 2, 4, 5)
+    ON_BY_DEFAULT = {"blurEnabled", "squashEnabled"}
+
+    def __enter__(self):
+        if self.run("systemctl", "--user", "is-active", "--quiet", self.SHELL):
+            raise SystemExit("--now needs a running Plasma session. Leave it out.")
+        self.run("systemctl", "--user", "stop", self.SHELL)
+
+    def __exit__(self, *_):
+        # Also after an error, so the panels always come back.
+        self.run("systemctl", "--user", "daemon-reload")
+        self.run("qdbus6", "org.kde.KWin", "/KWin", "reconfigure")
+        plugins = read_ini(CONFIG / "kwinrc")
+        for key in self.effects():
+            on = plugins.getboolean("Plugins", key, fallback=key in self.ON_BY_DEFAULT)
+            self.run("qdbus6", "org.kde.KWin", "/Effects", "loadEffect" if on else "unloadEffect",
+                     key.removesuffix("Enabled"))
+        for change in self.CHANGES:
+            self.run("dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                     "org.kde.KGlobalSettings.notifyChange", f"int32:{change}", "int32:0")
+        self.run("systemctl", "--user", "start", self.SHELL)
+
+    @staticmethod
+    def effects():
+        """The effects that any style switches on or off."""
+        found = {key for file in REPO.glob("styles/*/kde/.config/kwinrc")
+                 for key in parse(file.read_text()).get("[Plugins]", {})}
+        # Blur and glass first, so the gap between them is short.
+        return sorted(found | {"blurEnabled"}, key=lambda k: (k not in ("blurEnabled", "glassEnabled"), k))
+
+    @staticmethod
+    def run(*command):
+        try:
+            return subprocess.run(command, stdout=subprocess.DEVNULL, timeout=30).returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print(f"Skipped: {exc}", file=sys.stderr)
+            return 1
+
+
 def arguments():
     parser = argparse.ArgumentParser(prog="install.sh", description="Install the dotfiles.")
     parser.add_argument("-n", "--dry-run", action="store_true", help="show the plan, change nothing")
+    parser.add_argument("--now", action="store_true",
+                        help="change the running desktop too; the panels go away for a few seconds")
     parser.add_argument("--style", choices=names("styles"), help="the look to use")
     parser.add_argument("--screens", choices=names("screens"), help="the screen layout to use")
     parser.add_argument("words", nargs="*", metavar="[status|capture] [package...]")
@@ -476,7 +526,24 @@ def arguments():
     args.mode = "dry-run" if args.dry_run else "install"
     if args.words and args.words[0] in ("status", "capture"):
         args.mode = args.words.pop(0)
+    if args.now and args.mode != "install":
+        parser.error("--now only works with an install")
     return args
+
+
+def install(installer, chosen, saved, style, screens):
+    for package in chosen:
+        if package == "kde":
+            # First, because it reads a location from the old weather widget.
+            installer.desktop_extras()
+        installer.package(package)
+    if installer.mode == "install":
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(installer.state, indent=1))
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        lines = [f"style={style}", f"screens={screens}",
+                 f"packages={saved.get('packages') or ' '.join(chosen)}"]
+        CHOICES.write_text("[Dotfiles]\n" + "\n".join(lines) + "\n")
 
 
 def main():
@@ -507,18 +574,12 @@ def main():
     state = json.loads(STATE.read_text()) if STATE.is_file() else {}
     print(f"Style {style}, screens {screens}")
     installer = Installer(args.mode, stack, replacements, state)
-    for package in chosen:
-        if package == "kde":
-            # First, because it reads a location from the old weather widget.
-            installer.desktop_extras()
-        installer.package(package)
-    if args.mode == "install":
-        STATE.parent.mkdir(parents=True, exist_ok=True)
-        STATE.write_text(json.dumps(state, indent=1))
-        CONFIG.mkdir(parents=True, exist_ok=True)
-        lines = [f"style={style}", f"screens={screens}",
-                 f"packages={saved.get('packages') or ' '.join(chosen)}"]
-        CHOICES.write_text("[Dotfiles]\n" + "\n".join(lines) + "\n")
+    if args.now:
+        with Restyle():
+            installer.busy = installer.busy - {PANELS, "plasmashellrc"}
+            install(installer, chosen, saved, style, screens)
+    else:
+        install(installer, chosen, saved, style, screens)
     if installer.held:
         print("\nPlasma is running and would overwrite the files marked 'waiting'.\n"
               "To finish, log out, switch to a text console (Ctrl+Alt+F3), sign in and run ./install.sh")

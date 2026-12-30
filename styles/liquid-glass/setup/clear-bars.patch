@@ -1,0 +1,72 @@
+diff --git a/src/blur.cpp b/src/blur.cpp
+index f1b1416..14e100f 100644
+--- a/src/blur.cpp
++++ b/src/blur.cpp
+@@ -1147,6 +1147,12 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
+ 
+ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintData &data) const
+ {
++    // A bar along a whole screen edge stays clear, like the macOS menu bar.
++    if (m_settings.general.clearEdgeBars && w->isDock() && w->screen()
++        && w->frameGeometry().width() >= w->screen()->geometry().width()) {
++        return false;
++    }
++
+     if (effects->activeFullScreenEffect() && !w->data(WindowForceBlurRole).toBool()) {
+         return false;
+     }
+@@ -1684,15 +1690,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+         (m_settings.refraction.excludeOSD && (w->isNotification() || w->isOnScreenDisplay())) ||
+         (m_settings.refraction.excludeMenus && !w->isTooltip() &&
+             (w->isMenu() || w->isDropdownMenu() || w->isPopupMenu() || w->isPopupWindow())) ||
+-        (m_settings.refraction.excludeWindows &&
+-            !w->isDock() &&
+-            !w->isTooltip() &&
+-            !w->isNotification() &&
+-            !w->isOnScreenDisplay() &&
+-            !w->isMenu() &&
+-            !w->isDropdownMenu() &&
+-            !w->isPopupMenu() &&
+-            !w->isPopupWindow());
++        (m_settings.refraction.excludeWindows && (w->isNormalWindow() || w->isDialog()));
+ 
+     m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.mvpMatrixLocation, projectionMatrix);
+     m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.colorMatrixLocation, colorMatrix);
+diff --git a/src/blur.kcfg b/src/blur.kcfg
+index 2268527..eb5e8a7 100644
+--- a/src/blur.kcfg
++++ b/src/blur.kcfg
+@@ -17,6 +17,9 @@
+         <entry name="ExcludeDocks" type="Bool">
+             <default>false</default>
+         </entry>
++        <entry name="ClearEdgeBars" type="Bool">
++            <default>false</default>
++        </entry>
+         <entry name="ExcludeDecorations" type="Bool">
+             <default>false</default>
+         </entry>
+diff --git a/src/settings.cpp b/src/settings.cpp
+index dc96e19..7e29269 100644
+--- a/src/settings.cpp
++++ b/src/settings.cpp
+@@ -84,6 +84,7 @@ void BlurSettings::read()
+     general.squircleCorners = BlurConfig::squircleCorners();
+     general.squircleExponent = std::clamp(BlurConfig::squircleExponent(), 21, 100) / 10.0f;
+     general.edgeAA = BlurConfig::edgeAA();
++    general.clearEdgeBars = BlurConfig::clearEdgeBars();
+     general.widgetBorder = BlurConfig::widgetBorder();
+     general.widgetBorderStrength = std::clamp(BlurConfig::widgetBorderStrength(), 0, 100) / 100.0f;
+     general.edgeShading = BlurConfig::edgeShading();
+diff --git a/src/settings.h b/src/settings.h
+index e8027be..03c2b16 100644
+--- a/src/settings.h
++++ b/src/settings.h
+@@ -51,6 +51,7 @@ struct GeneralSettings
+     bool squircleCorners;
+     float squircleExponent;
+     bool edgeAA;
++    bool clearEdgeBars;
+     bool widgetBorder;
+     float widgetBorderStrength;
+     bool edgeShading;

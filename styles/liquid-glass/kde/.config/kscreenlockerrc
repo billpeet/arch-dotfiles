@@ -1,0 +1,6 @@
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+FillMode=2
+Image=@HOME_URL@/.local/share/wallpapers/MacTahoe-Dark/contents/images/3840x2160.jpeg

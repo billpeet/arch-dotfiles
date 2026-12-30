@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A KWin effect only loads in the KWin version it was built for. If a KWin update has
+# switched the glass off, use the standard blur until it is rebuilt.
+effects() { busctl --user --timeout=5 call org.kde.KWin /Effects org.kde.kwin.Effects "$@"; }
+
+for _ in {1..20}; do
+    state=$(effects isEffectLoaded s glass 2> /dev/null) && break
+    sleep 1
+done
+[[ $state = 'b true' ]] && exit 0
+# It may only be switched off or slow to start.
+[[ $(effects loadEffect s glass) = 'b true' ]] && exit 0
+effects loadEffect s blur > /dev/null
+rebuild=$(readlink -f "${BASH_SOURCE[0]}")
+rebuild=${rebuild%/kde/.local/bin/*}/setup/setup.sh
+notify-send -a 'Liquid Glass' -i preferences-desktop-effects -u critical 'The glass effect needs a rebuild' \
+    "KWin was updated, so standard blur is on for now. In a terminal, run: $rebuild effect"

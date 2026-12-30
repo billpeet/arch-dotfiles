@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Clear frames for the KWin glass effect, with widget parts from WhiteSurLiquid by vinceliuice",
+        "Id": "LiquidGlass",
+        "License": "GPL-3.0",
+        "Name": "Liquid Glass",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

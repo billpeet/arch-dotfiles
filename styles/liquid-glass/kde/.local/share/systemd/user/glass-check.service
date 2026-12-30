@@ -1,0 +1,8 @@
+[Unit]
+Description=Fall back to standard blur if the glass effect can't load
+After=plasma-kwin_wayland.service plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/glass-check

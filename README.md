@@ -9,7 +9,7 @@ Settings are in three layers. A later layer wins over an earlier one, key by key
 | Layer | What goes in it | Choices |
 |---|---|---|
 | `base/` | Anything that should stay when the look changes: shortcuts, default apps, fonts, notifications, clipboard, virtual desktops, shell, panel widgets | always used |
-| `styles/<name>/` | The look: colours, icons, cursor, window decoration, blur and animations, wallpaper, terminal palette | `graphite`, `breeze-dark` |
+| `styles/<name>/` | The look: colours, icons, cursor, window decoration, blur and animations, wallpaper, terminal palette | `graphite`, `liquid-glass`, `breeze-dark` |
 | `screens/<name>/` | What depends on the monitors: panels, docks and their launchers, tiling | `dual`, `triple` |
 
 Each layer holds packages whose contents mirror `$HOME`:
@@ -35,6 +35,7 @@ Each layer holds packages whose contents mirror `$HOME`:
 ./install.sh --style graphite --screens dual bash ghostty kde      # first time: do it
 ./install.sh                      # again, with the saved choices
 ./install.sh --style breeze-dark  # change the look only
+./install.sh --style graphite --now    # and show it straight away
 ./install.sh status               # what differs from the repo, and which file sets it
 ./install.sh capture              # copy changed KDE settings back into the repo
 ./test-install.sh                 # test everything in disposable home folders
@@ -48,6 +49,10 @@ Plasma overwrites the panels and shortcuts when it exits. If they need changing 
 it is running, the installer leaves them and says `waiting`. Log out, sign in on a text
 console and run `./install.sh` again to finish. A new style's colours, icons and
 decoration also need a fresh login.
+
+`--now` avoids that for a style. It stops the panels and wallpaper for a few seconds,
+installs everything except changed shortcuts, and tells KWin and open apps to reload.
+Some apps only change when they are reopened.
 
 How files are installed:
 
@@ -77,7 +82,10 @@ To make a new style, copy an existing one:
 1. `cp -r styles/breeze-dark styles/<name>`.
 2. Edit its settings. `starship.toml` must define every colour name in `[palettes.style]`.
 3. List a wallpaper for each screen layout in `style.ini`, or leave it out to use Plasma's.
-4. `./install.sh --style <name>`.
+4. `./install.sh --style <name> --now`.
+
+A style can adjust the panels of one screen layout from `screens/<layout>/` inside its own
+folder, which wins over everything else. Files in its `setup/` folder are not installed.
 
 To make a new screen layout, copy one of `screens/` and list its screens from left to
 right in `screens.ini`, with their priorities from Display Configuration. Settings can
@@ -94,7 +102,8 @@ sudo pacman -S --needed python-dbus python-gobject ksystemstats libksysguard
 sudo pacman -S --needed dolphin dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
 ```
 
-1. Install what the style needs. For Graphite, see [its notes](styles/graphite/README.md).
+1. Install what the style needs. For Graphite, see [its notes](styles/graphite/README.md),
+   and for liquid glass [its own](styles/liquid-glass/README.md).
 2. Sign in once and set the display priorities to match `screens/<name>/screens.ini`.
    Open Dolphin once to initialise Places, then log out and use a text console.
 3. Run the first-time install above with `-n` and review the plan, then run it for real.

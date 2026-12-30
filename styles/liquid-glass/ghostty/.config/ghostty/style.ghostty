@@ -1,0 +1,20 @@
+# Clear dark glass. The KWin glass effect bends and blurs what is behind it.
+theme = Apple System Colors
+background = #16161a
+foreground = #f2f2f7
+# Apple's dark-mode system colours. The plain blue is too dark on glass.
+palette = 4=#5eb0ff
+palette = 12=#8cc8ff
+selection-background = #0a60be
+selection-foreground = #ffffff
+cursor-color = #409cff
+cursor-text = #16161a
+background-opacity = 0.72
+background-blur = true
+
+window-decoration = server
+window-theme = ghostty
+split-divider-color = #48484a
+unfocused-split-opacity = 0.85
+
+adjust-cell-height = 6%

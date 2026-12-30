@@ -130,6 +130,20 @@ state > "$tmp/again"
 diff <(grep -vE 'kwinrc|kdeglobals|kscreenlockerrc|klassyrc|appletsrc|dotfiles.ini' "$tmp/graphite") \
      <(grep -vE 'kwinrc|kdeglobals|kscreenlockerrc|klassyrc|appletsrc|dotfiles.ini' "$tmp/again")
 
+# Liquid glass also changes the panels, only for its own style, and leaves nothing behind.
+./install.sh --style liquid-glass > "$tmp/switch"
+./install.sh status > "$tmp/status"
+quiet "$tmp/status"
+grep -Fxq 'glassEnabled=true' "$cfg/kwinrc"
+bars=$(grep -c '^floatingApplets=1' "$cfg/plasmashellrc")
+test "$bars" = "${#ids[@]}"
+test -L "$HOME/.local/share/systemd/user/plasma-workspace.target.wants/glass-check.service"
+./install.sh --style graphite > "$tmp/switch"
+./install.sh status > "$tmp/status"
+quiet "$tmp/status"
+if grep -rqiE 'glass|floatingApplets|MacTahoe' "$cfg" --include='*rc' --include=kdeglobals; then false; fi
+test ! -e "$HOME/.local/bin/glass-check"
+
 # Changes made in System Settings are named, and captured into the right layer.
 sed -i 's/^MaxClipItems=.*/MaxClipItems=55/' "$cfg/klipperrc"
 sed -i 's/^BlurStrength=.*/BlurStrength=3/' "$cfg/kwinrc"

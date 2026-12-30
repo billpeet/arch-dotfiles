@@ -1,0 +1,27 @@
+# The glass effect for KWin, from a pinned commit. Build it with ./setup.sh effect
+pkgname=kwin-effects-glass-local
+pkgver=1.6.3.r32844d6
+pkgrel=1
+pkgdesc='Liquid glass effect for KWin (AndyKaslana fork, with clear top bars)'
+arch=(x86_64)
+url='https://github.com/AndyKaslana/kwin-effects-glass'
+license=(GPL-3.0-or-later)
+depends=(kwin kcmutils ki18n)
+makedepends=(git cmake extra-cmake-modules qt6-tools vulkan-headers)
+conflicts=(kwin-effects-glass-git)
+options=(!debug)
+source=("git+$url.git#commit=32844d67d9d4e64c6cfa13f61fb102139878368b" clear-bars.patch)
+sha256sums=(SKIP b6f0f7e016b7b35edd50571a31ad3af80150cbdb703842a9731e267a4b33f930)
+
+prepare() {
+    patch -d kwin-effects-glass -Np1 -i "$srcdir/clear-bars.patch"
+}
+
+build() {
+    cmake -B build -S kwin-effects-glass -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}
