@@ -61,6 +61,7 @@ hl.config({
         allow_session_lock_restore = true,
     },
     xwayland = { force_zero_scaling = true },
+    ecosystem = { no_update_news = true },
 })
 
 hl.curve("smooth", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })

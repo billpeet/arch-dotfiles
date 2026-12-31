@@ -63,10 +63,11 @@ PanelWindow {
 
                 HoverHandler { id: hover }
 
-                // Urgent ones stay until they are dismissed. An app can also ask for no limit.
+                // Urgent ones stay until they are dismissed. An app can also ask for no limit (0).
+                // The timeout is in milliseconds, although Quickshell 0.3 documents seconds.
                 Timer {
                     running: card.visible && !card.urgent && !hover.hovered && card.modelData.expireTimeout !== 0
-                    interval: card.modelData.expireTimeout > 0 ? card.modelData.expireTimeout * 1000 : 5000
+                    interval: card.modelData.expireTimeout > 0 ? card.modelData.expireTimeout : 5000
                     onTriggered: card.modelData.expire()
                 }
 
