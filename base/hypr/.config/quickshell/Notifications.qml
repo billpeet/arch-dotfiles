@@ -10,8 +10,8 @@ PanelWindow {
     readonly property int shown: 5
 
     anchors { top: true; right: true }
-    margins { top: 8; right: 8 }
-    exclusionMode: ExclusionMode.Ignore
+    margins { top: 6; right: 6 }
+    exclusiveZone: 0
     WlrLayershell.namespace: "notifications"
     WlrLayershell.layer: WlrLayer.Overlay
     visible: server.trackedNotifications.values.length > 0
@@ -145,7 +145,7 @@ PanelWindow {
                                     implicitWidth: label.implicitWidth + 20
                                     implicitHeight: 26
                                     radius: 6
-                                    color: press.containsMouse ? "#33ffffff" : "#1affffff"
+                                    color: press.containsMouse ? Theme.hover : Theme.raised
                                     Text {
                                         id: label
                                         anchors.centerIn: parent

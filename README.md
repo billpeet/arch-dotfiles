@@ -178,6 +178,9 @@ sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quicks
 Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
 
 - **Super+/** lists the shortcuts. They follow the KDE ones where there is an equivalent.
+- The bar follows the Plasma panel: menu (right-click for power), desktops, now playing, weather,
+  tray, quick settings and clock. Weather uses the same `graphite-panel.ini`. After editing
+  `~/.config/quickshell`, run `qs ipc call shell reload`.
 - Colours are in `style.lua`, `hyprlock.conf`, `fuzzel.ini` and Quickshell's `Theme.qml`.
 - Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
   as D-Bus services and can take notifications from Plasma.

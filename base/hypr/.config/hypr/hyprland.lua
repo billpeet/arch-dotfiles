@@ -28,6 +28,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text --watch cliphist -max-items 100 store")
     hl.exec_cmd("wl-paste --type image --watch cliphist -max-items 100 store")
     hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
+    -- The desktop portal can outlive a Plasma login. Restart it once it can see that this is Hyprland,
+    -- or screen sharing and file pickers keep using Plasma's.
+    hl.exec_cmd("timeout 10 sh -c 'until systemctl --user show-environment | grep -qx XDG_CURRENT_DESKTOP=Hyprland;"
+        .. " do sleep 0.1; done; systemctl --user try-restart xdg-desktop-portal'")
 end)
 
 hl.config({
@@ -96,6 +100,6 @@ hl.window_rule({
     match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
     no_focus = true,
 })
-hl.layer_rule({ match = { namespace = "^(launcher|notifications)$" }, blur = true, ignore_alpha = 0.3 })
+hl.layer_rule({ match = { namespace = "^(launcher|notifications|bar|panel)$" }, blur = true, ignore_alpha = 0.3 })
 
 require("binds")
