@@ -17,6 +17,7 @@ bind({ "SUPER + Space", "ALT + Space", "ALT + F2" }, "pkill -x fuzzel || fuzzel"
 bind("SUPER + V", scripts .. "clipboard", "Clipboard history")
 bind("SUPER + G", "qs ipc call panel toggle desktops", "Desktops")
 bind("SUPER + A", "qs ipc call panel toggle settings", "Quick settings")
+bind("SUPER + N", "qs ipc call panel toggle calendar", "Calendar and notifications")
 bind("SUPER + slash", scripts .. "shortcuts", "Show these shortcuts")
 bind("CTRL + ALT + Space", "handy --toggle-transcription", "Start or stop dictation")
 bind("CTRL + ALT + SHIFT + Space", "handy --toggle-post-process", "Start or stop dictation with clean-up")

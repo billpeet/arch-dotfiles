@@ -18,7 +18,7 @@ MouseArea {
     implicitWidth: row.implicitWidth + 14
     implicitHeight: Theme.bar
     hoverEnabled: true
-    onClicked: if (panel) Panels.toggle(name, window.screen)
+    onClicked: mouse => { if (panel && mouse.button === Qt.LeftButton) Panels.toggle(name, window.screen); }
     onWheel: wheel => {
         travel += wheel.angleDelta.y;
         if (Math.abs(travel) < 120) return;
