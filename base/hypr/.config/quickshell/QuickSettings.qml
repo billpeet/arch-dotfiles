@@ -51,27 +51,6 @@ ColumnLayout {
             Icon { anchors.centerIn: parent; name: "pan-down-symbolic"; color: tile.ink; rotation: root.list === tile.list ? 180 : 0 }
         }
     }
-    // A line in one of the lists.
-    component Line: Rectangle {
-        id: line
-        property string icon
-        property string title
-        property string note
-        property bool on: false
-        signal clicked
-        Layout.fillWidth: true
-        implicitHeight: 32
-        radius: 7
-        color: over.containsMouse ? Theme.raised : "transparent"
-        RowLayout {
-            anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-            spacing: 10
-            Icon { visible: line.icon; name: line.icon; color: line.on ? Theme.accent : Theme.text }
-            Label { Layout.fillWidth: true; text: line.title; color: line.on ? Theme.accent : Theme.text }
-            Label { visible: text; text: line.note; color: Theme.dim; size: 11 }
-        }
-        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: line.clicked() }
-    }
     component Volume: RowLayout {
         id: volume
         property string icon

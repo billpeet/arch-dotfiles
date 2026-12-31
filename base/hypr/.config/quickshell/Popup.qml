@@ -3,17 +3,19 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
-// The panel below a bar button. Escape or a click elsewhere closes it.
+// The panel below a bar button, or above something in the dock. Escape or a click elsewhere closes it.
 PanelWindow {
     id: popup
     required property var button
+    property bool above: false
     readonly property string name: button.name
     readonly property real centre: button.mapToItem(null, button.width / 2, 0).x
 
     screen: button.window?.screen ?? null
-    anchors { top: true; left: true }
+    anchors { top: !above; bottom: above; left: true }
     margins {
         top: 6
+        bottom: 6
         left: Math.max(6, Math.min((screen?.width ?? 0) - implicitWidth - 6, centre - implicitWidth / 2))
     }
     exclusiveZone: 0

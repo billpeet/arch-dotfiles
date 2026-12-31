@@ -12,6 +12,10 @@ ShellRoot {
         model: Quickshell.screens
         Bar {}
     }
+    Variants {
+        model: Quickshell.screens
+        Dock {}
+    }
 
     // Hyprland 0.57 reports a window's desktop by number, but Quickshell 0.3 looks it up by name.
     Connections {

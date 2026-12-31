@@ -182,6 +182,10 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
   tray, quick settings and clock. The clock opens the calendar and missed notifications, which last
   until you log out; right-click it for do not disturb. Weather uses the same `graphite-panel.ini`. After editing
   `~/.config/quickshell`, run `qs ipc call shell reload`, and `hyprctl reload` after editing `~/.config/hypr`.
+- The dock shows pinned apps, then others that are open. Click to open or switch, again for the next
+  window, middle-click to open another. Drag a pinned app to move it; right-click to pin or unpin.
+  The list is `~/.config/quickshell/dock.json`, which is linked here, so changes show in `git diff`.
+  Pinned apps that are not installed are left out.
 - Colours are in `style.lua`, `hyprlock.conf`, `fuzzel.ini` and Quickshell's `Theme.qml`.
 - Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
   as D-Bus services and can take notifications from Plasma.

@@ -17,4 +17,5 @@ Singleton {
     readonly property string font: "Inter"
     readonly property int radius: 12
     readonly property int bar: 30
+    readonly property int dock: 60
 }

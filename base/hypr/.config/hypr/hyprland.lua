@@ -100,6 +100,6 @@ hl.window_rule({
     match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
     no_focus = true,
 })
-hl.layer_rule({ match = { namespace = "^(launcher|notifications|bar|panel)$" }, blur = true, ignore_alpha = 0.3 })
+hl.layer_rule({ match = { namespace = "^(launcher|notifications|bar|dock|panel)$" }, blur = true, ignore_alpha = 0.3 })
 
 require("binds")
