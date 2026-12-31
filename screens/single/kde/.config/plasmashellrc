@@ -1,0 +1,16 @@
+[PlasmaViews][Panel 28]
+floating=0
+panelOpacity=2
+shell=org.kde.plasma.desktop
+
+[PlasmaViews][Panel 28][Defaults]
+thickness=30
+
+[PlasmaViews][Panel 3]
+floating=1
+panelLengthMode=1
+panelOpacity=2
+shell=org.kde.plasma.desktop
+
+[PlasmaViews][Panel 3][Defaults]
+thickness=78

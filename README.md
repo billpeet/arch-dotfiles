@@ -10,7 +10,7 @@ Settings are in three layers. A later layer wins over an earlier one, key by key
 |---|---|---|
 | `base/` | Anything that should stay when the look changes: shortcuts, default apps, fonts, notifications, clipboard, virtual desktops, shell, panel widgets | always used |
 | `styles/<name>/` | The look: colours, icons, cursor, window decoration, blur and animations, wallpaper, terminal palette | `graphite`, `liquid-glass`, `breeze-dark` |
-| `screens/<name>/` | What depends on the monitors: panels, docks and their launchers, tiling | `dual`, `triple` |
+| `screens/<name>/` | What depends on the monitors: panels, docks and their launchers, tiling | `single`, `dual`, `triple` |
 
 Each layer holds packages whose contents mirror `$HOME`:
 
@@ -87,6 +87,9 @@ To make a new style, copy an existing one:
 A style can adjust the panels of one screen layout from `screens/<layout>/` inside its own
 folder, which wins over everything else. Files in its `setup/` folder are not installed.
 
+`single` is for a laptop using only its own screen. It has one bar and one dock, and leaves
+out the CPU, memory and GPU graphs to save room.
+
 To make a new screen layout, copy one of `screens/` and list its screens from left to
 right in `screens.ini`, with their priorities from Display Configuration. Settings can
 use `@LEFT@`-style names for the displays, `@WALLPAPER_LEFT@` for the style's wallpaper,
@@ -119,7 +122,7 @@ replaced.
 ## Panels and productivity
 
 The main top bars include a desktop picker, media controls that hide when idle,
-and weather. One also has CPU, memory and GPU graphs. Click
+and weather. With several screens, one also has CPU, memory and GPU graphs. Click
 the graphs for temperatures, 60 seconds of activity and network rates.
 The installer detects the CPU and default network interface where possible.
 Override `Processor` and `Interface` under `[Monitor]` in the private file

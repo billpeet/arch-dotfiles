@@ -21,16 +21,20 @@ def settings(filename):
 
 
 layout = settings("plasma-org.kde.plasma.desktop-appletsrc")
-# Plasma numbers screens by priority. The last bar in each list also has the monitor.
-if os.environ["SCREENS"] == "dual":
+# Plasma numbers screens by priority. With several screens, the last bar also has the monitor.
+if os.environ["SCREENS"] == "single":
+    bars = ((28, 0),)
+    places = {1: 0, 3: 0}
+    images = {1: "02-st-moritz.jpg"}
+elif os.environ["SCREENS"] == "dual":
     bars = ((28, 0), (36, 1))
     places = {1: 0, 2: 1, 3: 0, 32: 1}
-    images = {1: "st-moritz-left.png", 2: "st-moritz-right.png"}
+    images = {1: "Displays/st-moritz-left.png", 2: "Displays/st-moritz-right.png"}
 else:
     # 0 is the centre, 1 the portrait on the right, 2 the left.
     bars = ((28, 2), (36, 0))
     places = {1: 0, 2: 1, 69: 2, 32: 0, 76: 1, 3: 2, 70: 1}
-    images = {1: "st-moritz-3-centre.jpg", 2: "st-moritz-3-portrait.jpg", 69: "st-moritz-3-left.jpg"}
+    images = {1: "Displays/st-moritz-3-centre.jpg", 2: "Displays/st-moritz-3-portrait.jpg", 69: "Displays/st-moritz-3-left.jpg"}
 for panel, screen in bars:
     prefix = f"Containments][{panel}"
     assert layout.getint(prefix, "lastScreen") == screen
@@ -39,7 +43,7 @@ for panel, screen in bars:
     expected = ["org.kde.plasma.kickoff", "org.kde.plasma.appmenu",
                 "local.graphite.workspaces", "org.kde.plasma.panelspacer",
                 "local.graphite.nowplaying", "org.kde.plasma.panelspacer"]
-    if panel == bars[-1][0]:
+    if len(bars) > 1 and panel == bars[-1][0]:
         expected.append("local.graphite.monitor")
     expected.extend(["local.graphite.weather", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock"])
     assert plugins == expected, plugins
@@ -55,7 +59,7 @@ for number, screen in places.items():
 for number, name in images.items():
     image = layout[f"Containments][{number}][Wallpaper][org.kde.image][General"]["Image"]
     assert image.endswith("/" + name), image
-    assert (home / "Pictures/Wallpapers/Panoramas/Displays" / name).is_file()
+    assert (home / "Pictures/Wallpapers/Panoramas" / name).is_file()
 for prefix in (h for h in layout.sections() if h.endswith("][General") and "AppletOrder" in layout[h]):
     for n in layout[prefix]["AppletOrder"].split(";"):
         assert layout.has_section(prefix.removesuffix("][General") + f"][Applets][{n}"), (prefix, n)

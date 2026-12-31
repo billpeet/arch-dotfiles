@@ -1,0 +1,15 @@
+[Tiling][@DESKTOP_1@][@MAIN@]
+padding=8
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.6},{"width":0.4}]}
+
+[Tiling][@DESKTOP_2@][@MAIN@]
+padding=8
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.6},{"width":0.4}]}
+
+[Tiling][@DESKTOP_3@][@MAIN@]
+padding=8
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.6},{"width":0.4}]}
+
+[Tiling][@DESKTOP_4@][@MAIN@]
+padding=8
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.6},{"width":0.4}]}

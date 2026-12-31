@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Verify both screen layouts, style switching and capture in disposable homes.
+# Verify each screen layout, style switching and capture in disposable homes.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ $# = 0 ]]; then
+    "$0" single & single=$!
     "$0" dual & dual=$!
     "$0" triple & triple=$!
-    wait "$dual" && wait "$triple"
+    wait "$single" && wait "$dual" && wait "$triple"
     exit
 fi
 screens=$1
@@ -46,7 +47,10 @@ left=$(uuid) centre=$(uuid) right=$(uuid) activity=$(uuid) desktop=$(uuid) old=$
 printf '[activities]\n%s=Default\n' "$activity" > "$cfg/kactivitymanagerdrc"
 printf '[Desktops]\nId_1=%s\n\n[Tiling][%s][%s]\npadding=4\n\n[Xwayland]\nScale=2\n' "$desktop" "$desktop" "$old" > "$cfg/kwinrc"
 printf '[Daemon]\nTimeout=7\n' > "$cfg/kscreenlockerrc"
-if [[ $screens = dual ]]; then
+if [[ $screens = single ]]; then
+    ids=("$left"); outputs="$left"
+    setup='{"outputIndex":1,"enabled":true,"priority":1,"position":{"x":0}}'
+elif [[ $screens = dual ]]; then
     ids=("$left" "$right"); outputs="$left,$right"
     setup='{"outputIndex":0,"enabled":true,"priority":2,"position":{"x":1920}},
            {"outputIndex":1,"enabled":true,"priority":1,"position":{"x":0}}'
