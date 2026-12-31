@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Step through the power profiles this machine has.
+mapfile -t all < <(powerprofilesctl list | sed -nE 's/^[* ] ([a-z-]+):$/\1/p')
+now=$(powerprofilesctl get)
+for i in "${!all[@]}"; do
+    [[ ${all[i]} = "$now" ]] && next=${all[(i + 1) % ${#all[@]}]}
+done
+powerprofilesctl set "$next" && notify-send -a Power -h string:x-canonical-private-synchronous:power "Power profile" "$next"

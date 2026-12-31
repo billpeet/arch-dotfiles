@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+pkill -x fuzzel && exit
+choice=$(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" | fuzzel --dmenu --lines 5 --width 22 --prompt "  ")
+case $choice in
+    Lock) loginctl lock-session ;;
+    Sleep) systemctl suspend ;;
+    "Log out") hyprshutdown ;;
+    Restart) hyprshutdown --post-cmd "systemctl reboot" ;;
+    "Shut down") hyprshutdown --post-cmd "systemctl poweroff" ;;
+esac

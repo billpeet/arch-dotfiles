@@ -24,6 +24,7 @@ Each layer holds packages whose contents mirror `$HOME`:
 | `fontconfig` | `fonts.conf` |
 | `xdg` | `mimeapps.list`, `user-dirs.dirs` |
 | `kde` | Plasma, KWin, shortcuts, panels and KDE app settings |
+| `hypr` | Hyprland session: Hyprland, lock screen, idle, wallpaper, Fuzzel and Quickshell |
 | `peetmail` | PeetMail as the default mail app, and its window rule |
 | `polycode` | PolyCode AppImage launcher and icon (AppImage itself not tracked) |
 | `elecwhat` | ElecWhat launcher override using the official WhatsApp icon (copy of the packaged `.desktop`; re-sync if `elecwhat-bin` changes it) |
@@ -162,6 +163,28 @@ They display times in the desktop's local time zone. Keep the file private.
 Meta+W opens Overview, Meta+G shows the grid and Meta+Shift+F1 through F4 send windows
 to individual desktops. The widgets keep their original `local.graphite` names but
 belong to `base/` and follow the colour scheme's focus colour.
+
+## Hyprland
+
+A second session beside Plasma, chosen on the login screen. Pick "Hyprland", not the
+"uwsm-managed" one. Log out to change over, because the two share background services.
+
+```sh
+sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell fuzzel \
+    xdg-desktop-portal-hyprland cliphist wl-clipboard grim slurp brightnessctl playerctl
+./install.sh hypr
+```
+
+Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
+
+- **Super+/** lists the shortcuts. They follow the KDE ones where there is an equivalent.
+- Colours are in `style.lua`, `hyprlock.conf`, `fuzzel.ini` and Quickshell's `Theme.qml`.
+- Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
+  as D-Bus services and can take notifications from Plasma.
+- Nothing is enabled in systemd, so none of it starts in Plasma.
+- To try changes in a window inside Plasma:
+  `HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 Hyprland`.
+- After a Qt update, Quickshell may warn that it needs rebuilding until Arch catches up.
 
 ## Deliberately not tracked
 

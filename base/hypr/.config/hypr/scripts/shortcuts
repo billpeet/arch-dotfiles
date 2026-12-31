@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# List the shortcuts and their descriptions. Choosing one does nothing.
+pkill -x fuzzel && exit
+hyprctl -j binds | python3 -c '
+import json, sys
+mods = ((64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift"))
+keys = {"mouse:272": "left drag", "mouse:273": "right drag", "mouse_up": "scroll up",
+        "mouse_down": "scroll down", "slash": "/", "Prior": "Page Up", "Next": "Page Down", "Return": "Enter"}
+found = {}
+for b in json.load(sys.stdin):
+    if b.get("description"):
+        names = [n for bit, n in mods if b["modmask"] & bit]
+        key = keys.get(b["key"], b["key"].removeprefix("XF86"))
+        found.setdefault(b["description"], []).append("+".join([*names, key]))
+for what, combos in found.items():
+    print(f"{what:<40}{",  ".join(combos)}")
+' | fuzzel --dmenu --prompt "Shortcuts  " --width 84 --lines 20 --font "JetBrainsMono Nerd Font:size=10" > /dev/null

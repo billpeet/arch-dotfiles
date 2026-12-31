@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+pkill -x fuzzel && exit
+cliphist list | fuzzel --dmenu --with-nth 2 --prompt "Clipboard  " | cliphist decode | wl-copy
