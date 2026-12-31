@@ -15,7 +15,7 @@ PanelWindow {
     anchors { top: !above; bottom: above; left: true }
     margins {
         top: 6
-        bottom: 6
+        bottom: Theme.dock + 12
         left: Math.max(6, Math.min((screen?.width ?? 0) - implicitWidth - 6, centre - implicitWidth / 2))
     }
     exclusiveZone: 0
