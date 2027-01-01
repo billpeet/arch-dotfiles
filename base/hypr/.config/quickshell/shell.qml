@@ -22,8 +22,11 @@ ShellRoot {
         target: Hyprland
         function onRawEvent(event) {
             if (["openwindow", "movewindowv2"].includes(event.name)) Hyprland.refreshToplevels();
+            if (["custom", "focusedmonv2", "monitoraddedv2"].includes(event.name)) monitors.restart();
         }
     }
+    // Look up the desktop on each screen: at the start, and when one changes on a screen that isn't in use.
+    Timer { id: monitors; interval: 50; running: true; onTriggered: Hyprland.refreshMonitors() }
 
     // qs ipc call panel toggle <desktops|media|weather|settings|calendar>
     IpcHandler {

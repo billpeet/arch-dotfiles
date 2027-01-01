@@ -6,9 +6,11 @@ import Quickshell.Hyprland
 BarButton {
     id: root
     required property var monitor
-    readonly property var all: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+    readonly property var all: Hyprland.workspaces.values.filter(w => w.id > 0 && w.monitor === monitor).sort((a, b) => a.id - b.id)
     readonly property var current: monitor?.activeWorkspace ?? null
 
+    // Desktops on the other screens have a number after the name.
+    function title(desktop) { return desktop?.name.replace(/ \d+$/, "") ?? ""; }
     function go(desktop) {
         if (desktop) Hyprland.dispatch(`hl.dsp.focus({ workspace = ${desktop.id} })`);
         Panels.close();
@@ -32,7 +34,7 @@ BarButton {
             Behavior on implicitWidth { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
     }
-    Label { Layout.leftMargin: 3; text: root.current?.name ?? "" }
+    Label { Layout.leftMargin: 3; text: root.title(root.current) }
 
     panel: Component {
         RowLayout {
@@ -74,7 +76,7 @@ BarButton {
                     }
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: desk.modelData.name
+                        text: root.title(desk.modelData)
                         size: 12
                         color: desk.selected ? Theme.text : Theme.dim
                     }

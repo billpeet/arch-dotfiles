@@ -171,7 +171,7 @@ A second session beside Plasma, chosen on the login screen. Pick "Hyprland", not
 
 ```sh
 sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell fuzzel \
-    xdg-desktop-portal-hyprland cliphist wl-clipboard grim slurp brightnessctl playerctl
+    xdg-desktop-portal-hyprland cliphist wl-clipboard grim slurp brightnessctl playerctl wtype
 ./install.sh hypr
 ```
 
@@ -187,10 +187,16 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
   window, middle-click to open another. Drag a pinned app to move it; right-click to pin or unpin.
   The list is `~/.config/quickshell/dock.json`, which is linked here, so changes show in `git diff`.
   Pinned apps that are not installed are left out.
+- `screens.lua` lists the screens from left to right, and `screens/dual/hypr` replaces it and the wallpaper
+  for two screens. Each screen gets its own four desktops (1-4, 11-14), and they switch together as in
+  Plasma. To switch them separately, remove the `workspace.active` line in `desktops.lua`. For other monitors, change the
+  descriptions to match `hyprctl monitors`.
 - Colours are in `style.lua`, `hyprlock.conf`, `fuzzel.ini` and Quickshell's `Theme.qml`.
 - Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
   as D-Bus services and can take notifications from Plasma.
-- Nothing is enabled in systemd, so none of it starts in Plasma.
+- Nothing is enabled in systemd, so none of it starts in Plasma. `hyprland-autostart.target` opens the login apps.
+- Hold Ctrl+Alt+Space to dictate with Handy, or tap it to start and stop. Handy needs `wtype` to paste here,
+  and `handy` on the `PATH`.
 - To try changes in a window inside Plasma:
   `HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 Hyprland`.
 - After a Qt update, Quickshell may warn that it needs rebuilding until Arch catches up.

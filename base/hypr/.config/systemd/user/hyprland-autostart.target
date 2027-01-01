@@ -1,0 +1,7 @@
+# Hyprland starts this once it is ready. systemd won't start xdg-desktop-autostart.target by hand.
+[Unit]
+Description=Login apps in Hyprland
+PartOf=graphical-session.target
+After=graphical-session.target
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target

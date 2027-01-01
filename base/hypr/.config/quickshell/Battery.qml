@@ -17,7 +17,7 @@ Singleton {
         return `battery-level-${level}${plugged ? "-charging" : ""}-symbolic`;
     }
     readonly property string text: {
-        if (!present) return "Plugged in";
+        if (!present) return "";
         const left = plugged ? device.timeToFull : device.timeToEmpty;
         const minutes = Math.round(left / 60);
         const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;

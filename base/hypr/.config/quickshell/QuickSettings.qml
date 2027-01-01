@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
@@ -238,7 +239,15 @@ ColumnLayout {
         Slider { Layout.fillWidth: true; value: Brightness.value; onMoved: value => Brightness.set(value) }
     }
 
+    // Not every PC has the power profiles service.
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v powerprofilesctl"]
+        onExited: code => profiles.visible = code === 0
+    }
     RowLayout {
+        id: profiles
+        visible: false
         spacing: 6
         uniformCellSizes: true
         Repeater {

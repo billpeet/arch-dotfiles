@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# dictate press|release [post-process]
+# Handy can't see key releases in Hyprland, so binds.lua reports them here. It calls
+# release only after a hold, so a tap leaves it recording until the next one.
+started=$XDG_RUNTIME_DIR/handy-started
+pid=$(pgrep -u "$UID" -xo handy)
+
+toggle() {
+    if [[ $1 = post-process ]]; then exec handy --toggle-post-process; fi
+    # A signal is instant, so the first word isn't lost. It would end a Handy that isn't ready for it.
+    local caught
+    [[ $pid ]] && caught=$(awk '/^SigCgt/ { print $2 }' "/proc/$pid/status")
+    if (( 0x${caught:-0} & 0x800 )); then kill -USR2 "$pid"; else exec handy --toggle-transcription; fi
+}
+
+case $1 in
+    press)
+        # Letting go only stops a recording that the same press started.
+        if [[ $pid ]] && pactl list source-outputs | grep -qF "application.process.id = \"$pid\""; then rm -f "$started"; else touch "$started"; fi
+        toggle "$2" ;;
+    release)
+        [[ -e $started ]] || exit 0
+        rm -f "$started"
+        toggle "$2" ;;
+esac

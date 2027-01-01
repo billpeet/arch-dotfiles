@@ -5,11 +5,9 @@
 local style = require("style")
 local in_window = os.getenv("HYPRLAND_NO_SD_TARGET") ~= nil
 
--- Screens. The laptop's 1920x1200 panel needs a scale that divides it evenly.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
-if not in_window then
-    hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1.333333 })
-end
+local screens = require("screens")
+for _, screen in ipairs(screens) do hl.monitor(screen) end
 
 -- Keep KDE apps looking and behaving as they do in Plasma.
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
@@ -27,11 +25,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist -max-items 100 store")
     hl.exec_cmd("wl-paste --type image --watch cliphist -max-items 100 store")
-    hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
     -- The desktop portal can outlive a Plasma login. Restart it once it can see that this is Hyprland,
-    -- or screen sharing and file pickers keep using Plasma's.
+    -- or screen sharing and file pickers keep using Plasma's. Then open the login apps.
     hl.exec_cmd("timeout 10 sh -c 'until systemctl --user show-environment | grep -qx XDG_CURRENT_DESKTOP=Hyprland;"
-        .. " do sleep 0.1; done; systemctl --user try-restart xdg-desktop-portal'")
+        .. " do sleep 0.1; done; systemctl --user try-restart xdg-desktop-portal;"
+        .. " systemctl --user --no-block start hyprland-autostart.target'")
 end)
 
 hl.config({
@@ -64,6 +62,8 @@ hl.config({
         -- If the lock screen crashes, a new one can take over from a text console.
         allow_session_lock_restore = true,
     },
+    -- Start on the first screen.
+    cursor = { default_monitor = #screens > 1 and screens[1].output or "" },
     xwayland = { force_zero_scaling = true },
     ecosystem = { no_update_news = true },
 })
@@ -76,11 +76,6 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "smooth"
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 3, direction = "up", action = "fullscreen", mode = "maximize" })
 hl.gesture({ fingers = 3, direction = "down", action = "float" })
-
--- The same four desktops as KDE.
-for i, name in ipairs({ "Main", "Work", "Personal", "Community" }) do
-    hl.workspace_rule({ workspace = tostring(i), default_name = name, persistent = true })
-end
 
 hl.window_rule({ name = "no-app-maximise", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({ name = "dialogs", match = { modal = true }, float = true, center = true })
@@ -102,4 +97,5 @@ hl.window_rule({
 })
 hl.layer_rule({ match = { namespace = "^(launcher|notifications|bar|dock|panel)$" }, blur = true, ignore_alpha = 0.3 })
 
+require("desktops")
 require("binds")

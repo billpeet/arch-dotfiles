@@ -1,5 +1,6 @@
 -- Shortcuts, matching the KDE ones where there is an equivalent.
 -- Super+/ lists them, using the descriptions here.
+local desktops = require("desktops")
 local scripts = "~/.config/hypr/scripts/"
 
 local function bind(keys, what, description, flags)
@@ -19,8 +20,21 @@ bind("SUPER + G", "qs ipc call panel toggle desktops", "Desktops")
 bind("SUPER + A", "qs ipc call panel toggle settings", "Quick settings")
 bind("SUPER + N", "qs ipc call panel toggle calendar", "Calendar and notifications")
 bind("SUPER + slash", scripts .. "shortcuts", "Show these shortcuts")
-bind("CTRL + ALT + Space", "handy --toggle-transcription", "Start or stop dictation")
-bind("CTRL + ALT + SHIFT + Space", "handy --toggle-post-process", "Start or stop dictation with clean-up")
+-- Hold to talk, or tap to start and again to stop. Watching the key works even if Ctrl or Alt is let go first.
+local function dictate(how)
+    return function()
+        hl.exec_cmd(scripts .. "dictate press" .. how)
+        local checks, watch = 0, nil
+        watch = hl.timer(function()
+            checks = checks + 1
+            if hl.is_key_down("space") then return end
+            watch:set_enabled(false)
+            if checks * 30 >= 300 then hl.exec_cmd(scripts .. "dictate release" .. how) end
+        end, { timeout = 30, type = "repeat" })
+    end
+end
+bind("CTRL + ALT + Space", dictate(""), "Dictate: hold, or tap to start and stop")
+bind("CTRL + ALT + SHIFT + Space", dictate(" post-process"), "Dictate with clean-up")
 
 -- Session
 bind("SUPER + L", "loginctl lock-session", "Lock")
@@ -59,14 +73,17 @@ bind("SUPER + mouse:273", hl.dsp.window.resize(), "Resize window", { mouse = tru
 
 -- Desktops
 for i = 1, 4 do
-    bind({ "SUPER + " .. i, "SUPER + F" .. i, "CTRL + F" .. i }, hl.dsp.focus({ workspace = i }), "Desktop " .. i)
-    bind({ "SUPER + SHIFT + " .. i, "SUPER + SHIFT + F" .. i },
-        hl.dsp.window.move({ workspace = i, follow = false }), "Send window to desktop " .. i)
+    bind({ "SUPER + " .. i, "SUPER + F" .. i, "CTRL + F" .. i }, function()
+        hl.dispatch(hl.dsp.focus({ workspace = desktops.here(i) }))
+    end, "Desktop " .. i)
+    bind({ "SUPER + SHIFT + " .. i, "SUPER + SHIFT + F" .. i }, function()
+        hl.dispatch(hl.dsp.window.move({ workspace = desktops.here(i), follow = false }))
+    end, "Send window to desktop " .. i)
 end
-bind({ "SUPER + CTRL + Left", "SUPER + mouse_up" }, hl.dsp.focus({ workspace = "e-1" }), "Previous desktop")
-bind({ "SUPER + CTRL + Right", "SUPER + mouse_down" }, hl.dsp.focus({ workspace = "e+1" }), "Next desktop")
-bind("SUPER + CTRL + SHIFT + Left", hl.dsp.window.move({ workspace = "e-1" }), "Take window to previous desktop")
-bind("SUPER + CTRL + SHIFT + Right", hl.dsp.window.move({ workspace = "e+1" }), "Take window to next desktop")
+bind({ "SUPER + CTRL + Left", "SUPER + mouse_up" }, hl.dsp.focus({ workspace = "m-1" }), "Previous desktop")
+bind({ "SUPER + CTRL + Right", "SUPER + mouse_down" }, hl.dsp.focus({ workspace = "m+1" }), "Next desktop")
+bind("SUPER + CTRL + SHIFT + Left", hl.dsp.window.move({ workspace = "m-1" }), "Take window to previous desktop")
+bind("SUPER + CTRL + SHIFT + Right", hl.dsp.window.move({ workspace = "m+1" }), "Take window to next desktop")
 
 -- Sound, brightness and media. These also work on the lock screen.
 local held, once = { locked = true, repeating = true }, { locked = true }
@@ -78,8 +95,8 @@ bind("SHIFT + XF86AudioRaiseVolume", volume .. "1%+", "Volume up a little", flag
 bind("SHIFT + XF86AudioLowerVolume", volume .. "1%-", "Volume down a little", flags(held))
 bind("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", "Mute", flags(once))
 bind({ "XF86AudioMicMute", "SUPER + XF86AudioMute" }, "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", "Mute microphone", flags(once))
-bind("XF86MonBrightnessUp", "brightnessctl -e4 -n2 set 5%+", "Brighter", flags(held))
-bind("XF86MonBrightnessDown", "brightnessctl -e4 -n2 set 5%-", "Dimmer", flags(held))
+bind("XF86MonBrightnessUp", "brightnessctl -c backlight -e4 -n2 set 5%+", "Brighter", flags(held))
+bind("XF86MonBrightnessDown", "brightnessctl -c backlight -e4 -n2 set 5%-", "Dimmer", flags(held))
 bind({ "XF86AudioPlay", "XF86AudioPause" }, "playerctl play-pause", "Play or pause", flags(once))
 bind("XF86AudioNext", "playerctl next", "Next track", flags(once))
 bind("XF86AudioPrev", "playerctl previous", "Previous track", flags(once))
