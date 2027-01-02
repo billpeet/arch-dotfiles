@@ -170,7 +170,7 @@ A second session beside Plasma, chosen on the login screen. Pick "Hyprland", not
 "uwsm-managed" one. Log out to change over, because the two share background services.
 
 ```sh
-sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell rofi \
+sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell rofi libqalculate \
     xdg-desktop-portal-hyprland cliphist wl-clipboard grim slurp brightnessctl playerctl wtype
 ./install.sh hypr
 ```
@@ -193,12 +193,22 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
   for two screens. Each screen gets its own four desktops (1-4, 11-14), and they switch together as in
   Plasma. To switch them separately, remove the `workspace.active` line in `desktops.lua`. For other monitors, change the
   descriptions to match `hyprctl monitors`.
-- **Super+Space** finds apps, open windows, projects and files in one box. Tab narrows it to one of those, or to commands.
+- **Super+Space** finds apps, open windows, projects, files, settings and actions in one box. Tab narrows it to one
+  of those, or to commands.
   It needs `rofi-blocks-git` from the AUR, which has to be rebuilt if a Rofi update stops it loading.
   - Projects are the checkouts KRunner finds, most recently used first. Enter opens VS Code, Alt+Enter Ghostty and Alt+E
     Dolphin. Worktrees are under the Projects tab, or type the project and some of the branch.
   - Files are in the home folder, and on the NAS if `nas-index` lists it on that machine. Start with `nas` to search
     only there. Alt+Enter and Alt+E work here too. Words inside files come from Baloo, which Hyprland starts as Plasma does.
+  - Calculations are worked out as they are typed, and Enter copies the answer: `15% of 230`, `5 ft to cm`,
+    `50 usd to aud`, `today + 6 weeks`. Start with `=` if it takes one for a search. Angles are in radians unless they
+    say `deg`. This needs `libqalculate`, which Plasma installs, and fetches exchange rates at most twice a day.
+  - Settings are the System Settings pages that work outside Plasma. For displays, the mouse, wallpaper and so on it opens
+    the Hyprland file instead. Actions include `volume 30`, the sound output, screenshots and media. Power ones need their
+    whole name, such as `restart`.
+  - `:` finds emoji and symbols, as in `:heart` or `:degree`. The emoji words come from `plasma-desktop`.
+  - `g`, `yt`, `gh`, `wiki`, `maps`, `reddit`, `npm`, `mdn`, `aw` or `aur` and a space searches that site. Add others to
+    `SITES` in `rofi/launcher`. Google is also offered below what it finds.
   - `rofi/launcher` does the searching, and `rofi/theme.rasi` sets the look of this and the clipboard, power and
     shortcut lists. To start again with what it has learned, delete `~/.local/state/rofi-launcher.json`.
 - Colours are in `style.lua`, `hyprlock.conf`, `rofi/theme.rasi` and Quickshell's `Theme.qml`.

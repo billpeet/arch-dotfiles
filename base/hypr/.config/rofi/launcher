@@ -1,25 +1,34 @@
 #!/usr/bin/env -S python3 -I
 """The launcher's searching and sorting, for the rofi-blocks plugin. hypr/scripts/launcher opens it.
 
-One box finds apps, open windows, projects and files. Tab narrows it to one of those, or to commands.
+One box finds apps, open windows, projects, system settings and actions, and files. Tab narrows it to one of those, or
+to commands.
   Apps      what the app menu has, most used first.
   Projects  checkouts in ~/src, the dotfiles and their worktrees, as KRunner lists in Plasma.
   Files     names in the home folder, and on the NAS if nas-index lists it on this machine. Then files that Baloo,
             KDE's indexer, found the words inside. Start with "nas" to search only the NAS. The NAS isn't touched.
+  System    the settings pages that work outside Plasma, Hyprland's own files, sound, screenshots and power.
+Calculations, conversions and dates are worked out as they are typed. Start with "=" to say that it is one.
+Start with ":" for emoji and symbols, or with one of SITES to search there. The web is also the last resort.
 """
+from datetime import datetime
 from functools import cache
 from html import escape
 from pathlib import Path
 from time import time
+from urllib.parse import quote
 import asyncio
 import fcntl
 import json
+import locale
 import os
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import unicodedata
+import zlib
 
 HOME, NAS = f"{Path.home()}/", "/mnt/nas/"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME + ".cache"), "rofi-launcher")
@@ -30,11 +39,12 @@ SOURCE = Path(HOME, "src")
 TREES = (SOURCE, Path(HOME, "Projects"), Path(HOME, ".t3/worktrees"))
 SKIP = ("*worktrees", "node_modules", "go/pkg")  # Worktrees repeat their project's files.
 ROWS, INSIDE, SCAN = 40, 8, 15_000
-VIEWS = ("All", "Apps", "Windows", "Projects", "Files", "Run")
+VIEWS = ("All", "Apps", "Windows", "Projects", "Files", "System", "Run")
 SHIFT_TAB, TAB, ALT_ENTER, ALT_E = "16", "17", "18", "19"  # kb-custom- numbers in hypr/scripts/launcher.
-KEYS = {"Projects": "Enter  VS Code   ·   Alt+Enter  Terminal   ·   Alt+E  Dolphin",
-        "Files": "Enter  Open   ·   Alt+Enter  Terminal   ·   Alt+E  Dolphin",
-        "Run": "Enter  Run   ·   Alt+Enter  Run in a terminal"}
+KEYS = {"All": "=  calculate   ·   :  emoji   ·   g  web",
+        "Projects": "Alt+Enter  Terminal   ·   Alt+E  Dolphin",
+        "Files": "Alt+Enter  Terminal   ·   Alt+E  Dolphin",
+        "Run": "Alt+Enter  Run in a terminal"}
 ICONS = {
     "application-pdf": "pdf", "image-vnd.dwg": "dwg", "image-vnd.dxf": "dxf",
     "x-office-document": "doc docx odt rtf", "x-office-spreadsheet": "xls xlsx xlsm csv ods",
@@ -43,6 +53,58 @@ ICONS = {
     "package-x-generic": "zip 7z rar gz xz zst tar", "message": "msg eml",
 }
 ICON = {ending: icon for icon, endings in ICONS.items() for ending in endings.split()}
+
+
+SITES = {
+    "g": ("Google", "https://www.google.com/search?q="),
+    "yt": ("YouTube", "https://www.youtube.com/results?search_query="),
+    "gh": ("GitHub", "https://github.com/search?q="),
+    "wiki": ("Wikipedia", "https://en.wikipedia.org/wiki/Special:Search?search="),
+    "maps": ("Google Maps", "https://www.google.com/maps/search/"),
+    "reddit": ("Reddit", "https://www.reddit.com/search/?q="),
+    "npm": ("npm", "https://www.npmjs.com/search?q="),
+    "mdn": ("MDN", "https://developer.mozilla.org/en-US/search?q="),
+    "aw": ("ArchWiki", "https://wiki.archlinux.org/index.php?search="),
+    "aur": ("the AUR", "https://aur.archlinux.org/packages?K="),
+}
+ADDRESS = re.compile(r"https?://\S+|localhost:\d+(?:/\S*)?"
+                     r"|(?:[\w-]+\.)+(?:com|net|org|io|dev|app|ai|cc|au|nz|uk|us|eu|gov|edu)(?:[:/]\S*)?", re.I)
+# Settings pages that only Plasma listens to. Some of them say there are no screens or mice.
+PLASMA = re.compile("kcm_(?:access|activities|animations|cellular_network|cursortheme|desktoptheme|feedback|kded"
+                    "|keyboard|keys|krdpserver|krunnersettings|kscreen|kwin.*|landingpage|lookandfeel|mobile_.*|mouse"
+                    "|night.*|notifications|plasmakeyboard|plasmasearch|powerdevil.*|qtquicksettings|screenlocker"
+                    "|smserver|splashscreen|tablet|touch.*|virtualkeyboard|wallpaper|workspace|.*decoration)$")
+# Other names for pages: what people call them.
+PAGES = {
+    "kcm_networkmanagement": "wifi internet network ethernet vpn", "kcm_pulseaudio": "audio volume speakers microphone",
+    "kcm_bluetooth": "headphones", "kcm_clock": "time timezone clock", "kcm_componentchooser": "browser",
+    "kcm_users": "password account", "kcm_regionandlang": "locale", "kcm_updates": "upgrade",
+    "kcm_colors": "colours dark", "kcm_disks": "drive health", "kcm_baloofile": "baloo", "kcm_autostart": "startup",
+}
+# Instead of Plasma's pages for them.
+OURS = (
+    ("Displays", "preferences-desktop-display", "screens.lua", "monitors screens resolution"),
+    ("Keyboard and mouse", "input-keyboard", "hyprland.lua", "mouse touchpad input pointer"),
+    ("Shortcut keys", "preferences-desktop-keyboard", "binds.lua", "keybinds binds hotkeys"),
+    ("Windows and animations", "preferences-system-windows", "style.lua", "gaps borders blur effects"),
+    ("Wallpaper", "preferences-desktop-wallpaper", "hyprpaper.conf", "background"),
+    ("Lock screen", "preferences-desktop-screensaver", "hyprlock.conf", "screensaver"),
+    ("Idle and screen off", "preferences-system-power-management", "hypridle.conf", "timeout dim power"),
+)
+POWER = (
+    ("Lock", "system-lock-screen", "lock screen"), ("Sleep", "system-suspend", "suspend"),
+    ("Log out", "system-log-out", "logout|sign out"), ("Restart", "system-reboot", "reboot"),
+    ("Shut down", "system-shutdown", "shutdown|power off|poweroff"),
+)
+# Symbols' own names come from Unicode. These are others for them, and for the emoji that should come first.
+SYMBOLS = {"❤️": "heart", "😂": "laugh", "😊": "smile", "🎉": "party", "✅": "tick",
+           "Ω": "ohm", "µ": "micro", "×": "times multiply", "÷": "divide", "≈": "approximately", "≠": "!= not equal",
+           "≤": "<= less or equal", "≥": ">= greater or equal", "→": "-> right arrow", "←": "<- left arrow",
+           "↑": "up arrow", "↓": "down arrow", "✓": "tick", "✗": "cross", "²": "squared", "³": "cubed", "√": "root",
+           "⌀": "diameter", "°": "degrees", "±": "plus or minus", "…": "dots", "⌘": "command", "⌥": "option alt",
+           "⇧": "shift"}
+SYMBOL_RANGES = ((0xA1, 0xFF), (0x391, 0x3C9), (0x2010, 0x205E), (0x2070, 0x20C0), (0x2100, 0x23FF), (0x2460, 0x24FF),
+                 (0x25A0, 0x27BF))
 
 
 def load(path, default):
@@ -59,9 +121,9 @@ def save(path, data):
     part.replace(path)
 
 
-def item(data, name, icon, about="", also="", penalty=0.0):
-    """Something to list. `data` is its kind and what identifies it; `also` is matched but not shown."""
-    return {"data": data, "name": name, "icon": icon, "about": about, "also": also, "penalty": penalty}
+def item(data, name, icon, about="", also="", penalty=0.0, aka=()):
+    """Something to list. `data` is its kind and what identifies it. `also` and its other names `aka` are not shown."""
+    return {"data": data, "name": name, "icon": icon, "about": about, "also": also, "penalty": penalty, "aka": aka}
 
 
 def row(thing):
@@ -143,6 +205,90 @@ def projects():
     return [thing for *_, thing in sorted(found, key=lambda project: project[:2])]
 
 
+def outputs():
+    """Ways to switch where sound goes. Of a graphics card's screens, only the one in use has an output of its own."""
+    def ask(what):
+        return json.loads(subprocess.run(["pactl", "-f", "json", "list", what], capture_output=True, timeout=2).stdout)
+    try:
+        now = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True, timeout=2).stdout.strip()
+        found = [(sink["description"], ["pactl", "set-default-sink", sink["name"]])
+                 for sink in ask("sinks") if sink["name"] != now]
+        for card in ask("cards"):
+            for port in card["ports"].values() if card["ports"] else ():
+                screen = port.get("properties", {}).get("device.product.name")
+                if port["type"] == "HDMI" and port["availability"] != "not available" and screen \
+                        and card["active_profile"] not in port["profiles"]:
+                    found.append((screen, ["pactl", "set-card-profile", card["name"], port["profiles"][0]]))
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired):
+        return []
+    return [item("do:" + json.dumps(command), f"Sound output: {name}", "audio-speakers", "Switch to it",
+                 "audio volume", aka=("audio output", "speakers", name)) for name, command in found]
+
+
+def system():
+    """Actions, then settings."""
+    config, scripts = f"{HOME}.config/hypr/", f"{HOME}.config/hypr/scripts/"
+    sound, microphone = (["wpctl", "set-mute", f"@DEFAULT_AUDIO_{what}@", "toggle"] for what in ("SINK", "SOURCE"))
+    actions = (
+        ("do", "Mute or unmute sound", "audio-volume-muted", sound, "volume audio", ("unmute",)),
+        ("do", "Mute or unmute microphone", "audio-input-microphone", microphone, "audio", ("mic", "unmute mic")),
+        ("do", "Play or pause", "media-playback-start", ["playerctl", "play-pause"], "music media", ("pause",)),
+        ("do", "Next track", "media-skip-forward", ["playerctl", "next"], "music media song", ("skip",)),
+        ("do", "Previous track", "media-skip-backward", ["playerctl", "previous"], "music media song", ()),
+        ("then", "Screenshot of an area", "applets-screenshooter", [scripts + "screenshot", "area"], "", ()),
+        ("then", "Screenshot of the screen", "applets-screenshooter", [scripts + "screenshot", "screen"], "", ()),
+        ("then", "Clipboard history", "edit-paste", [scripts + "clipboard"], "copied", ()),
+        ("then", "Keyboard shortcuts", "input-keyboard", [scripts + "shortcuts"], "help keys", ()),
+        ("do", "Next power profile", "battery", [scripts + "power-profile"], "performance saver balanced", ()),
+    )
+    found = [item(f"power:{name}", name, icon, "Power", aka=tuple(aka.split("|"))) for name, icon, aka in POWER]
+    found += [item(f"{kind}:{json.dumps(command)}", name, icon, "Action", also, aka=aka)
+              for kind, name, icon, command, also, aka in actions]
+    found += [item(f"set:code {config}{file}", name, icon, f"Settings  ·  {file}", aka=tuple(also.split()))
+              for name, icon, file, also in OURS]
+    pages = []
+    for path in Path("/usr/share/applications").glob("kcm_*.desktop"):
+        entry = dict(re.findall(r"^(Name|Exec|Icon)=(.*)$", path.read_text("utf-8", "replace"), re.M))
+        if len(entry) == 3 and not PLASMA.match(path.stem):
+            pages.append(item(f"set:{entry['Exec']}", entry["Name"], entry["Icon"], "Settings",
+                              aka=tuple(PAGES.get(path.stem, "").split())))
+    return found + sorted(pages, key=lambda page: page["name"])
+
+
+@cache
+def characters():
+    """Emoji with the search words that Plasma has for them, then symbols."""
+    found, language = {}, (os.environ.get("LC_ALL") or os.environ.get("LANG") or "").partition(".")[0]
+    for name in dict.fromkeys(("en", language.partition("_")[0], language)):
+        try:  # A length and zlib, as qCompress makes, then counts and strings.
+            data = zlib.decompress(Path(f"/usr/share/plasma/emoji/{name}.dict").read_bytes()[4:])
+        except (OSError, zlib.error):
+            continue
+        at = 0
+
+        def number():
+            nonlocal at
+            at += 4
+            return int.from_bytes(data[at - 4:at], "little")
+
+        def string():
+            nonlocal at
+            size = number()
+            at += size
+            return data[at - size:at].decode("utf-8", "replace")
+        for _ in range(number()):
+            emoji, about, _ = string(), string(), number()
+            words = " ".join([string() for _ in range(number())])
+            found[emoji] = about, words
+    for first, last in SYMBOL_RANGES:
+        for symbol in map(chr, range(first, last + 1)):
+            if name := unicodedata.name(symbol, ""):
+                found.setdefault(symbol, (name.casefold(), SYMBOLS.get(symbol, "")))
+    return [item(f"emoji:{text}", about[:1].upper() + about[1:], f"<span foreground='#ededed'>{escape(text)}</span>",
+                 also=words, aka=(SYMBOLS[text],) if text in SYMBOLS else ())
+            for text, (about, words) in found.items()]
+
+
 @cache
 def commands():
     found = set()
@@ -185,8 +331,13 @@ def initials(text, name):
 
 
 def match(words, thing):
-    """0 for no match, then from 0.3 for the loosest to 1 for the exact name."""
-    name, phrase = thing["name"].casefold(), " ".join(words)
+    """0 for no match, then from 0.3 for the loosest to 1 for the exact name. Other names need the start of a word."""
+    others = [match_name(words, thing, name) for name in thing.get("aka", ())]
+    return max([match_name(words, thing, thing["name"]), *(rank - 0.05 for rank in others if rank >= 0.8)])
+
+
+def match_name(words, thing, name):
+    name, phrase = name.casefold(), " ".join(words)
     if phrase == name:
         rank = 1
     elif name.startswith(phrase):
@@ -309,6 +460,163 @@ def file_item(path, note=""):
     return item(f"file:{path}", name, icon, "  ·  ".join(filter(None, (note, folder))))
 
 
+# Working things out
+
+QALC = ("qalc", "-defaults", "-t", "-m", "1000", "-set", "exp mode 0", "-set", "precision 10",
+        "-set", "limit implicit multiplication 1", "-set", "unknowns 0")  # The last two make ordinary words errors.
+RATES = CACHE / "qalculate/rates.json"
+BASES = ("hex", "hexadecimal", "bin", "binary", "oct", "octal", "dec", "decimal")
+# As people type them. "Mb" is left as megabits, since only names all in small letters are looked up.
+UNITS = {"c": "celsius", "f": "fahrenheit", "in": "inch", "kph": "km/h", "kmh": "km/h", "kn": "knot",
+         "kw": "kW", "kpa": "kPa", "mpa": "MPa", "mj": "MJ", "v": "V", "a": "A", "w": "W",
+         "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB", "kbps": "kbit/s", "mbps": "Mbit/s", "gbps": "Gbit/s",
+         "C": "celsius", "F": "fahrenheit", "Kbps": "kbit/s", "Mbps": "Mbit/s", "Gbps": "Gbit/s"}
+PRODUCTS = {"wh": "(W*h)", "kwh": "(kW*h)", "mwh": "(MW*h)", "ah": "(A*h)", "mah": "(mA*h)", "va": "(V*A)",
+            "kva": "(kV*A)"}  # These in capitals or not.
+SIGNS = {"US$": "USD", "A$": "AUD", "€": "EUR", "£": "GBP", "¥": "JPY"}
+NUMBER = r"-?\d+(?:\.\d+)?(?:E-?\d+)?"
+WITH_UNIT = rf"{NUMBER} [^\s\d+*-][^\s*]*"
+
+
+def units(text):
+    """Units after a number, or after the slash in "mb/s", as qalc spells them."""
+    return re.sub(r"(?<![a-zA-Z])(\d\s*|^)°?([a-zA-Z]+)(?![a-zA-Z(])",
+                  lambda found: found[1] + (PRODUCTS.get(found[2].casefold()) or UNITS.get(found[2], found[2])), text)
+
+
+@cache
+def own_currency():
+    try:
+        locale.setlocale(locale.LC_MONETARY, "")
+    except locale.Error:
+        pass
+    return locale.localeconv()["int_curr_symbol"].strip() or "USD"
+
+
+def calculation(text):
+    """What to ask qalc and the unit wanted, if this looks like something to work out and not something to find."""
+    sure = text.lstrip().startswith("=")
+    text = text.strip(" =").translate(str.maketrans("×÷−", "*/-")).replace("**", "^")
+    if not text or re.search(r"[\"'`;\\]", text):
+        return None
+    # Months, part numbers, dates, screen sizes and addresses: 2027-01, 12-034, 2/1/2027, 1920x1080, 10.0.0.1/24.
+    if not sure and re.fullmatch(
+            r"(?:19|20)\d\d-[01]\d|\d+-0\d+|\d+([-/])\d+\1\d+|\d{3,}x\d{3,}|\d+\.\d+\.\d.*", text):
+        return None
+    text = re.sub(r"\b(\d\d?)/(\d\d?)/(\d{4})\b", lambda day: f"{day[3]}-{day[2]:0>2}-{day[1]:0>2}", text)
+    text = re.sub(r"\b\d{4}-\d\d-\d\d\b", r'"\g<0>"', text)
+    if not re.search(r"[a-z]\(", text):
+        text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    for sign, code in {**SIGNS, "$": own_currency()}.items():
+        text = re.sub(rf"{re.escape(sign)}\s*(\d[\d.]*)", rf"(\1 {code})", text).replace(sign, code)
+    text = re.sub(r"(\d)\s*%\s*of\b", r"\1% *", text)
+    text = re.sub(r"(?<=[\d)\s])(?<!\b0)[xX](?=[\s\d(.])", "*", text)
+    parts = re.fullmatch(r"(.*\S)\s+(?:to|in|into|as)\s+(\S+)", text)
+    text, wanted = parts.groups() if parts else (text, "")
+    if not sure:
+        starts = re.match(r"[-(.]*\d|\"\d|[a-z]+\d*\(|(?:pi|today|tomorrow|yesterday)\b", text)
+        works = re.search(r"[\w)%!\"]\s*[-+*/^]\s*[\w(.\"]|[a-z]\d*\([^)]|\d!|\d mod \d", text)
+        if not starts or not (works or wanted) or re.search(r"[-+*/^(]$", text):
+            return None
+    return units(text), wanted if wanted in BASES else units(wanted)
+
+
+async def qalc(*arguments, wait=3):
+    """What it says, or None if it found anything wrong. Its settings and exchange rates are kept in our cache."""
+    folders = {f"XDG_{kind}_HOME": str(CACHE) for kind in ("CONFIG", "DATA", "STATE", "CACHE")}
+    process = await asyncio.create_subprocess_exec(
+        *QALC, *arguments, env={**os.environ, **folders}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL)
+    try:
+        async with asyncio.timeout(wait):
+            said, _ = await process.communicate()
+        return said.decode("utf-8", "replace").strip() if process.returncode == 0 else None
+    except TimeoutError:
+        return None
+    finally:
+        if process.returncode is None:
+            process.kill()
+
+
+def rates_age():
+    """In days. The ones that come with qalc can be months old."""
+    try:
+        return (time() - RATES.stat().st_mtime) / 86400
+    except OSError:
+        return 999
+
+
+new_rates = None
+
+
+async def work_out(text):
+    """An item with the answer, if this is a calculation that has one. Enter copies it."""
+    global new_rates
+    if not (asked := calculation(text)):
+        return None
+    what, wanted = asked
+    # A minus in front of the unit gives 1.5 h and not 1 h + 30 min.
+    question = f"{what} to {'' if wanted in BASES else '-'}{wanted}" if wanted else what
+    try:
+        answer = await qalc("--", question)
+        money = answer and re.match(r"(−?)([A-Z]{3}|[¢-¥฿₠-⃀]) ?(?=[−\d])", answer)
+        if money and rates_age() > 0.5:
+            # Carry on with it if more is typed meanwhile, and try once each time the launcher opens.
+            new_rates = new_rates or asyncio.create_task(qalc("-e", "1", wait=5))
+            await asyncio.shield(new_rates)
+            answer = await qalc("--", question) or answer
+    except OSError:  # Not installed.
+        return None
+    if not answer:
+        return None
+    if money:
+        answer = money[1] + answer[money.end():]  # Only the number.
+    answer, about = answer.replace("−", "-").replace("·h", "h"), "Enter copies it"
+    if date := re.fullmatch(r'"(\d{4}-\d\d-\d\d)"', answer):
+        return item(f"copy:{date[1]}", f"= {datetime.fromisoformat(date[1]):%A %-d %B %Y}", "accessories-calculator",
+                    f"Enter copies {date[1]}")
+    if wanted in BASES:
+        return item(f"copy:{answer.replace(' ', '')}", f"= {answer}", "accessories-calculator", about)
+    if not re.fullmatch(rf"{NUMBER}|{WITH_UNIT}(?: [-+] {WITH_UNIT})*", answer) \
+            or re.search(r"\^-|[A-Z]{3}|[¢-¥฿₠-⃀]", answer):
+        return None
+    if re.search(r" [-+] ", answer):  # 2 h + 30 min
+        return item(f"copy:{answer}", f"= {answer}", "accessories-calculator", about)
+    # Units that don't convert come back as they were.
+    plain = str.maketrans("²³", "23", " ^()*")
+    if wanted and not money and answer.translate(plain) == what.translate(plain):
+        return None
+    number = re.search(NUMBER, answer)[0]
+    name = answer[len(number):].strip()
+    if money:
+        name = SIGNS.get(money[2]) or (money[2] if money[2].isalpha() else wanted.upper())
+        if abs(float(number)) >= 0.01:
+            number = f"{float(number):.2f}"
+        if (age := rates_age()) > 3:
+            about = "Old exchange rates" if age > 900 else f"Exchange rates are {int(age)} days old"
+    whole, dot, rest = number.partition(".")
+    shown = f"{int(whole):,}" if re.fullmatch(r"-?[1-9]\d*", whole) else whole
+    if name:
+        about = about.replace("it", "the number")
+    return item(f"copy:{number}", f"= {shown}{dot}{rest} {name}".rstrip(), "accessories-calculator", about)
+
+
+# The web
+
+def web(text, sure=False):
+    """An item to open the address, or search the site, that this starts with. If `sure`, anything is for Google."""
+    site, _, rest = text.strip().partition(" ")
+    if ADDRESS.fullmatch(text.strip()):
+        address = text.strip() if "://" in text else ("http://" if site.startswith("localhost") else "https://") + site
+        return item(f"open:{address}", text.strip(), "internet-web-browser", "Open in the browser")
+    if not rest.strip() or site.casefold() not in SITES:
+        if not sure:
+            return None
+        site, rest = "g", text
+    name, address = SITES[site.casefold()]
+    return item(f"open:{address}{quote(rest.strip(), safe='')}", rest.strip(), "internet-web-browser", f"Search {name}")
+
+
 # Opening things
 
 def launch_app(name):
@@ -339,6 +647,19 @@ def launch(data, key):
     match kind, key:
         case "app", _:
             launch_app(what)
+        case "copy" | "emoji", _:
+            start("wl-copy", "--", what)
+        case "open", _:
+            start("xdg-open", what)
+        case "do", _:
+            start(*json.loads(what))
+        case "then", _:  # Once Rofi has gone from the screen. These open it again, or take a picture.
+            start("sh", "-c", 'for _ in $(seq 40); do pgrep -x rofi > /dev/null || break; sleep 0.05; done; sleep 0.2'
+                  '; exec "$@"', "sh", *json.loads(what))
+        case "set", _:
+            start(*what.split())
+        case "power", _:
+            start(HOME + ".config/hypr/scripts/power-menu", what)
         case "window", _:
             # Once Rofi has closed, or the window that was in front takes the focus back.
             start("sh", "-c", 'sleep 0.1; hyprctl dispatch "$1"', "sh",
@@ -364,7 +685,7 @@ class Launcher:
         self.text, self.view, self.active = "", "All", ""
         self.used = load(USED, {})
         self.apps = load(APPS, [])
-        self.windows, self.projects = [], []
+        self.windows, self.projects, self.system = [], [], []
         self.files = []  # The last ones found, to keep showing those that still fit as more is typed.
         self.rows, self.rows_for = [], None
         self.task = None
@@ -396,10 +717,16 @@ class Launcher:
             found = [name for name in commands() if typed in name and name != typed]
             return [item(f"run:{name}", name, "utilities-terminal")
                     for name in exact + sorted(found, key=lambda name: (not name.startswith(typed), len(name)))[:ROWS]]
-        sets = {"Apps": (self.apps, 0.05, 4), "Projects": (self.projects, 0.03, 4), "Windows": (self.windows, 0.02, 3)}
+        sets = {"Apps": (self.apps, 0.05, 4), "Projects": (self.projects, 0.03, 4), "Windows": (self.windows, 0.02, 3),
+                "System": (self.system, 0.01, 3)}
+        # Some of these close everything, so they need their whole name, and are last in their tab until they have it.
+        whole = [thing for thing in self.system if not thing["data"].startswith("power:")
+                 or " ".join(words) in (thing["name"].casefold(), *thing["aka"])]
         if self.view in sets:
             things = sets[self.view][0]
             if words:
+                if self.view == "System":
+                    things = [thing if thing in whole else {**thing, "penalty": 0.5} for thing in things]
                 return [thing for _, thing in best(words, things, self.used)]
             return self.often(things) if self.view == "Apps" else things
         if self.view == "Files":
@@ -411,27 +738,58 @@ class Launcher:
         trees = [thing for thing in self.projects if not thing["penalty"]
                  or len(words) > 1 and any(word in thing["name"].partition("  ")[0].casefold() for word in words)]
         sets["Projects"] = (trees, *sets["Projects"][1:])
+        sets["System"] = (whole, *sets["System"][1:])
         found = [pair for things, bonus, most in sets.values() for pair in best(words, things, self.used, bonus)[:most]]
         found.sort(key=lambda pair: -pair[0])
         good = [pair for pair in found if pair[0] >= 0.6]
         return [thing for _, thing in (good or found[:3])][:7]
 
+    def characters(self, words):
+        tones = re.compile("[\U0001F3FB-\U0001F3FF]")
+        found = [thing for thing in characters() if "skin" in words or not tones.search(thing["data"])]
+        found = [thing for _, thing in best(words, found, self.used)] if words else self.often(found)
+        return [{**thing, "about": "Enter copies it" if place == 0 else ""} for place, thing in enumerate(found[:200])]
+
+    def lead(self):
+        """What this asks for outright: a site to search, an address or a volume."""
+        if volume := re.fullmatch(r"\s*vol(?:ume)?\s+(\d{1,3})\s*%?\s*", self.text, re.I):
+            percent = f"{min(int(volume[1]), 100)}%"
+            return item("do:" + json.dumps(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", percent]),
+                        f"Set the volume to {percent}", "audio-volume-high", "Action")
+        return web(self.text)
+
+    def with_web(self, things):
+        """Searching the web is always in sight, below what was found."""
+        if self.view != "All" or len(self.text.strip()) < 2 or any(thing["data"].startswith(("open:", "copy:"))
+                                                                     for thing in things[:1]):
+            return things
+        return things[:8] + [web(self.text, sure=True)] + things[8:]
+
     async def search(self):
         words = self.text.casefold().split()[:12]
-        quick = self.quick(words)
+        answer = await work_out(self.text) if self.view == "All" else None
+        if self.view == "All" and self.text.lstrip().startswith("="):
+            return self.show([answer or item("", "Type a calculation", "accessories-calculator",
+                                             "like  15% of 230,  5 ft to cm,  50 usd to aud  or  today + 6 weeks")],
+                             **{"active entry": 0})
+        if self.view == "All" and self.text.startswith(":"):
+            return self.show(self.characters(self.text[1:].casefold().split()), **{"active entry": 0})
+        lead = answer or self.lead() if self.view == "All" else None
+        quick = [lead] * bool(lead) + self.quick(words)
         only_nas = len(words) > 1 and words[0] == "nas"
-        words = words[only_nas:]
+        # With an answer, only files with exactly what was typed. Its numbers alone would find all sorts.
+        words = [" ".join(words)] if answer else words[only_nas:]
         if self.view not in ("All", "Files") or len("".join(words)) < (3 if self.view == "All" else 2):
             if self.view == "Files":
                 quick = [item("", "Type to find files", "")]
-            return self.show(quick, **{"active entry": 0})
+            return self.show(self.with_web(quick), **{"active entry": 0})
         fits = [path for path in self.files if all(word in path.casefold() for word in words)
                 and (path.startswith(NAS) or not only_nas)]
         if quick or fits:
             self.show(quick + [file_item(path) for path in fits], **{"active entry": 0})
         # Most letters are followed by another.
         await asyncio.sleep(0.05)
-        content = None if only_nas else asyncio.create_task(inside(words))
+        content = None if only_nas or answer else asyncio.create_task(inside(words))
         try:
             lists = [str(path) for path in NAS_LISTS.glob("*.txt")]
             if not only_nas and HOME_LIST.exists():
@@ -443,14 +801,15 @@ class Launcher:
             files = [file_item(path) for path in self.files]
             reset = {} if quick or fits else {"active entry": 0}
             if files or quick or not content:
-                self.show(quick + files, **reset)
+                self.show(self.with_web(quick + files), **reset)
             if content:
                 more = [file_item(path, "mentions it") for path in await content if path not in found][:INSIDE]
                 # Above the names that only matched on their folders, which are weaker.
                 good = sum(any(word in file_name(path).casefold() for word in words) for path in self.files)
                 files[good:good] = more
                 if more or not (files or quick):
-                    self.show(quick + files, **({} if self.rows_for == (self.view, self.text) else {"active entry": 0}))
+                    self.show(self.with_web(quick + files),
+                              **({} if self.rows_for == (self.view, self.text) else {"active entry": 0}))
         finally:
             if content:
                 content.cancel()
@@ -475,7 +834,10 @@ class Launcher:
 
     async def prepare(self):
         """Find out what there is. Anything slow shows up once it is ready."""
-        self.windows = await asyncio.to_thread(windows, self.apps)
+        self.windows, self.system, switches = await asyncio.gather(
+            asyncio.to_thread(windows, self.apps), asyncio.to_thread(system), asyncio.to_thread(outputs))
+        settings = next(place for place, thing in enumerate(self.system) if thing["data"].startswith("set:"))
+        self.system[settings:settings] = switches
         finding = asyncio.create_task(asyncio.to_thread(projects))
         await asyncio.wait([finding], timeout=0.3)
 
@@ -504,7 +866,7 @@ class Launcher:
         return self.rows[0]["data"] if self.rows_for == now and self.rows else ""
 
     def remember(self, data):
-        if data.startswith(("app:", "project:")):
+        if data.startswith(("app:", "project:", "set:", "emoji:")):
             count = frequency(self.used, {"data": data})
             self.used[data] = (count + 1, time())
             save(USED, self.used)
