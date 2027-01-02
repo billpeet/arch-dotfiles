@@ -189,8 +189,8 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
   window, middle-click to open another. Drag a pinned app to move it; right-click to pin or unpin.
   The list is `~/.config/quickshell/dock.json`, which is linked here, so changes show in `git diff`.
   Pinned apps that are not installed are left out.
-- `screens.lua` lists the screens from left to right, and `screens/dual/hypr` replaces it and the wallpaper
-  for two screens. Each screen gets its own four desktops (1-4, 11-14), and they switch together as in
+- `screens.lua` lists the screens from left to right, and `screens/dual/hypr` and `screens/triple/hypr` replace it
+  and the wallpaper for two and three screens. `main` in it says where the session starts. Each screen gets its own four desktops (1-4, 11-14), and they switch together as in
   Plasma. To switch them separately, remove the `workspace.active` line in `desktops.lua`. For other monitors, change the
   descriptions to match `hyprctl monitors`.
 - **Super+Space** finds apps, open windows, projects, files, settings and actions in one box. Tab narrows it to one
@@ -211,7 +211,8 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
     `SITES` in `rofi/launcher`. Google is also offered below what it finds.
   - `rofi/launcher` does the searching, and `rofi/theme.rasi` sets the look of this and the clipboard, power and
     shortcut lists. To start again with what it has learned, delete `~/.local/state/rofi-launcher.json`.
-- Colours are in `style.lua`, `hyprlock.conf`, `rofi/theme.rasi` and Quickshell's `Theme.qml`.
+- Colours are in `style.lua`, `hyprlock.conf`, `rofi/theme.rasi` and Quickshell's `Theme.qml`. Liquid glass
+  has its own copies in `styles/liquid-glass/hypr`. Hyprland blurs what is behind them, but can't bend it as KWin's glass does.
 - Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
   as D-Bus services and can take notifications from Plasma.
 - Nothing is enabled in systemd, so none of it starts in Plasma. `hyprland-autostart.target` opens the login apps.

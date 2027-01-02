@@ -62,8 +62,8 @@ hl.config({
         -- If the lock screen crashes, a new one can take over from a text console.
         allow_session_lock_restore = true,
     },
-    -- Start on the first screen.
-    cursor = { default_monitor = #screens > 1 and screens[1].output or "" },
+    -- Start on the main screen, or the first one if screens.lua doesn't name one.
+    cursor = { default_monitor = #screens > 1 and screens[screens.main or 1].output or "" },
     xwayland = { force_zero_scaling = true },
     ecosystem = { no_update_news = true },
 })
