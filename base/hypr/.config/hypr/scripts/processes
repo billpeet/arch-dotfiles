@@ -1,0 +1,133 @@
+#!/usr/bin/env -S python3 -I
+"""processes cpu|memory|gpu|network
+
+Prints the five processes using the most, as a line of JSON every two seconds.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+PAGE, TICKS, CORES = os.sysconf("SC_PAGE_SIZE"), os.sysconf("SC_CLK_TCK"), os.cpu_count()
+
+
+def read(pid, name):
+    try:
+        with open(f"/proc/{pid}/{name}", errors="replace") as file:
+            return file.read()
+    except OSError:  # It has ended.
+        return ""
+
+
+def describe(pid):
+    """A process's name, and what tells it apart from others with the same name."""
+    name = read(pid, "comm").strip()
+    # Chromium puts spaces between its arguments.
+    args = [arg for arg in re.split(r"\0| (?=--)", read(pid, "cmdline")) if arg]
+    program = os.path.basename(args[0]) if args else ""
+    # The kernel keeps 15 letters, and Node names its processes after the thread.
+    if program and (name.endswith("MainThread") or (len(name) == 15 and program.startswith(name))):
+        name = program
+    detail = next((arg[7:] for arg in args if arg.startswith("--type=")), "")
+    if "--crate-name" in args[:-1]:
+        detail = args[args.index("--crate-name") + 1]
+    elif re.match(r"(python|node|bun|deno|bash|sh|perl|ruby|java)[\d.]*$", name):
+        detail = next((os.path.basename(arg) for arg in args[1:] if not arg.startswith("-")), "")[:40]
+    return {"pid": pid, "name": name or str(pid), "detail": detail}
+
+
+def pids():
+    return [int(name) for name in os.listdir("/proc") if name.isdigit()]
+
+
+def cpu():
+    """Percent of the whole processor, to add up to the figure in the panel."""
+    def times():
+        found = {}
+        for pid in pids():
+            # The name can have spaces and brackets in it, so start after it.
+            fields = read(pid, "stat").rpartition(")")[2].split()
+            if fields:
+                found[pid, fields[19]] = int(fields[11]) + int(fields[12])
+        return time.monotonic(), found
+
+    at, before = times()
+    time.sleep(0.5)
+    while True:
+        now, after = times()
+        scale = 100 / TICKS / CORES / (now - at)
+        yield [(key[0], {"value": (used - before.get(key, 0)) * scale}) for key, used in after.items()]
+        at, before = now, after
+        time.sleep(2)
+
+
+def memory():
+    """Bytes that are its own, leaving out what it shares with others."""
+    while True:
+        found = []
+        for pid in pids():
+            fields = read(pid, "statm").split()
+            if fields:
+                found.append((pid, {"value": (int(fields[1]) - int(fields[2])) * PAGE}))
+        yield found
+        time.sleep(2)
+
+
+def gpu():
+    while True:
+        text = subprocess.run(["nvidia-smi", "pmon", "-i", "0", "-s", "um", "-c", "1"], capture_output=True, text=True).stdout
+        columns, found = [], []
+        for line in text.splitlines():
+            if line.startswith("# gpu"):
+                columns = line[1:].split()
+            elif not line.startswith("#"):
+                row = dict(zip(columns, line.split()))
+                number = lambda key: int(row[key]) if row.get(key, "").isdigit() else 0
+                if number("pid"):
+                    found.append((number("pid"), {"value": number("sm"), "memory": number("fb") * 1048576}))
+        yield found
+        time.sleep(1)
+
+
+def network():
+    """Bytes a second over TCP. Linux keeps no count for UDP, or for other users' processes."""
+    def sockets():
+        text = subprocess.run(["ss", "-tinpHO", "state", "established"], capture_output=True, text=True).stdout
+        found = {}
+        for line in text.splitlines():
+            ours, theirs = line.split()[2:4]
+            owner = re.search(r"pid=(\d+)", line)
+            if not owner or re.match(r"127\.|\[::1\]|\[::ffff:127\.", theirs):
+                continue
+            count = lambda key: int((re.search(rf"\b{key}:(\d+)", line) or [0, 0])[1])
+            found[ours, theirs, int(owner[1])] = count("bytes_received"), count("bytes_sent")
+        return time.monotonic(), found
+
+    at, before = sockets()
+    time.sleep(0.5)
+    while True:
+        now, after = sockets()
+        total = {}
+        for key, (down, up) in after.items():
+            old = before.get(key, (0, 0))
+            speed = total.setdefault(key[2], {"down": 0, "up": 0})
+            speed["down"] += max(0, down - old[0]) / (now - at)
+            speed["up"] += max(0, up - old[1]) / (now - at)
+        yield [(pid, {"value": speed["down"] + speed["up"], **speed}) for pid, speed in total.items()]
+        at, before = now, after
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    kinds = {"cpu": cpu, "memory": memory, "gpu": gpu, "network": network}
+    if len(sys.argv) != 2 or sys.argv[1] not in kinds:
+        sys.exit(__doc__)
+    try:
+        for found in kinds[sys.argv[1]]():
+            found.sort(key=lambda item: (item[1]["value"], item[1].get("memory", 0)), reverse=True)
+            top = [{**describe(pid), **use} for pid, use in found[:5] if use["value"] or use.get("memory")]
+            print(json.dumps(top), flush=True)
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(0)

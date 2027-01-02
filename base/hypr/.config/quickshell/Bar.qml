@@ -48,6 +48,7 @@ PanelWindow {
         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
         spacing: 2
         Weather {}
+        Monitor {}
         Tray {}
         StatusIcons {}
         Clock {}

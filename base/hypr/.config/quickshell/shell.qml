@@ -28,7 +28,7 @@ ShellRoot {
     // Look up the desktop on each screen: at the start, and when one changes on a screen that isn't in use.
     Timer { id: monitors; interval: 50; running: true; onTriggered: Hyprland.refreshMonitors() }
 
-    // qs ipc call panel toggle <desktops|media|weather|settings|calendar>
+    // qs ipc call panel toggle <desktops|media|weather|monitor|settings|calendar>
     IpcHandler {
         target: "panel"
         function toggle(name: string): void {

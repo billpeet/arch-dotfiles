@@ -179,8 +179,10 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
 
 - **Super+/** lists the shortcuts. They follow the KDE ones where there is an equivalent.
 - The bar follows the Plasma panel: menu (right-click for power), desktops, now playing, weather,
-  tray, quick settings and clock. The clock opens the calendar and missed notifications, which last
-  until you log out; right-click it for do not disturb. Weather uses the same `graphite-panel.ini`. After editing
+  system monitor, tray, quick settings and clock. The clock opens the calendar and missed notifications, which last
+  until you log out; right-click it for do not disturb. Weather and the system monitor use the same
+  `graphite-panel.ini`; the GPU graph only appears with an NVIDIA card. Click a
+  section of its panel for the five processes using the most. After editing
   `~/.config/quickshell`, run `qs ipc call shell reload`, and `hyprctl reload` after editing `~/.config/hypr`.
 - The dock slides up when the pointer touches the bottom edge. It shows pinned apps, then others that
   are open. Click to open or switch, again for the next
