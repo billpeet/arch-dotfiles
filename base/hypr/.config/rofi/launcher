@@ -1,0 +1,564 @@
+#!/usr/bin/env -S python3 -I
+"""The launcher's searching and sorting, for the rofi-blocks plugin. hypr/scripts/launcher opens it.
+
+One box finds apps, open windows, projects and files. Tab narrows it to one of those, or to commands.
+  Apps      what the app menu has, most used first.
+  Projects  checkouts in ~/src, the dotfiles and their worktrees, as KRunner lists in Plasma.
+  Files     names in the home folder, and on the NAS if nas-index lists it on this machine. Then files that Baloo,
+            KDE's indexer, found the words inside. Start with "nas" to search only the NAS. The NAS isn't touched.
+"""
+from functools import cache
+from html import escape
+from pathlib import Path
+from time import time
+import asyncio
+import fcntl
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+HOME, NAS = f"{Path.home()}/", "/mnt/nas/"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME + ".cache"), "rofi-launcher")
+FIRST_PAGE, APPS, HOME_LIST = CACHE / "first-page.json", CACHE / "apps.json", CACHE / "home.txt"
+USED = Path(os.environ.get("XDG_STATE_HOME", HOME + ".local/state"), "rofi-launcher.json")
+NAS_LISTS = Path(HOME, ".local/share/nas-index")
+SOURCE = Path(HOME, "src")
+TREES = (SOURCE, Path(HOME, "Projects"), Path(HOME, ".t3/worktrees"))
+SKIP = ("*worktrees", "node_modules", "go/pkg")  # Worktrees repeat their project's files.
+ROWS, INSIDE, SCAN = 40, 8, 15_000
+VIEWS = ("All", "Apps", "Windows", "Projects", "Files", "Run")
+SHIFT_TAB, TAB, ALT_ENTER, ALT_E = "16", "17", "18", "19"  # kb-custom- numbers in hypr/scripts/launcher.
+KEYS = {"Projects": "Enter  VS Code   ·   Alt+Enter  Terminal   ·   Alt+E  Dolphin",
+        "Files": "Enter  Open   ·   Alt+Enter  Terminal   ·   Alt+E  Dolphin",
+        "Run": "Enter  Run   ·   Alt+Enter  Run in a terminal"}
+ICONS = {
+    "application-pdf": "pdf", "image-vnd.dwg": "dwg", "image-vnd.dxf": "dxf",
+    "x-office-document": "doc docx odt rtf", "x-office-spreadsheet": "xls xlsx xlsm csv ods",
+    "x-office-presentation": "ppt pptx odp", "image-x-generic": "jpg jpeg png gif webp svg heic bmp tif tiff",
+    "video-x-generic": "mp4 mov mkv avi webm", "audio-x-generic": "mp3 wav flac m4a ogg opus",
+    "package-x-generic": "zip 7z rar gz xz zst tar", "message": "msg eml",
+}
+ICON = {ending: icon for icon, endings in ICONS.items() for ending in endings.split()}
+
+
+def load(path, default):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data):
+    part = path.with_suffix(f".{os.getpid()}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part.write_text(json.dumps(data) + "\n")
+    part.replace(path)
+
+
+def item(data, name, icon, about="", also="", penalty=0.0):
+    """Something to list. `data` is its kind and what identifies it; `also` is matched but not shown."""
+    return {"data": data, "name": name, "icon": icon, "about": about, "also": also, "penalty": penalty}
+
+
+def row(thing):
+    about = f"  <span alpha='55%' size='small'>{escape(thing['about'])}</span>" if thing["about"] else ""
+    return {"text": escape(thing["name"]) + about, "icon": thing["icon"], "data": thing["data"], "markup": True}
+
+
+# What there is to find
+
+def apps():
+    from gi.repository import Gio
+    found = []
+    for app in Gio.AppInfo.get_all():
+        if not app.should_show():
+            continue
+        icon = app.get_icon()
+        names = icon.get_names() if isinstance(icon, Gio.ThemedIcon) else [icon.to_string()] if icon else []
+        about = app.get_generic_name() or ""
+        also = [about, *app.get_keywords(), os.path.basename(app.get_executable() or "")]
+        found.append({**item(f"app:{app.get_id()}", app.get_display_name(), (names or ["application-x-executable"])[0],
+                             about if about not in ("", app.get_display_name()) else "App", " ".join(also)),
+                      "class": (app.get_startup_wm_class() or app.get_id().removesuffix(".desktop")).casefold()})
+    return sorted(found, key=lambda app: app["name"].casefold())
+
+
+def windows(known):
+    try:
+        clients = json.loads(subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, timeout=2).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    owners = {app["class"]: app for app in known}
+    found = []
+    # The last used first, except the one in front, which there is the least need to switch to.
+    for window in sorted(clients, key=lambda window: window["focusHistoryID"] or 9999):
+        if not window["mapped"]:
+            continue
+        app = owners.get(window["class"].casefold()) or owners.get(window["initialClass"].casefold())
+        name = window["title"] or (app["name"] if app else window["class"])
+        desktop = window["workspace"]["name"].removeprefix("special:")
+        found.append(item(f"window:{window['address']}", name, app["icon"] if app else window["class"],
+                          f"Window  ·  {desktop}", f"{app['name'] if app else ''} {window['class']}"))
+    return found
+
+
+def first_line(path):
+    try:
+        with path.open(encoding="utf-8") as file:
+            return file.readline(4096).strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def touched(git):
+    """When something was last committed, staged or checked out."""
+    times = [0]
+    for name in ("index", "logs/HEAD", "HEAD"):
+        try:
+            times.append((git / name).stat().st_mtime)
+        except OSError:
+            pass
+    return max(times)
+
+
+def projects():
+    found = []
+    for folder in [*SOURCE.glob("*"), Path(HOME, ".dotfiles")]:
+        git = folder / ".git"
+        if folder.is_symlink() or not git.is_dir() or git.is_symlink():
+            continue
+        name = folder.name.lstrip(".")
+        found.append((False, -touched(git), item(f"project:{folder}", name, "folder", f"Project  ·  {short(folder)}")))
+        for admin in (git / "worktrees").glob("*"):
+            tree = Path(first_line(admin / "gitdir")).parent
+            # Leave out worktrees that have been moved, deleted or made somewhere temporary.
+            if any(tree.is_relative_to(root) for root in TREES) and first_line(tree / ".git") == f"gitdir: {admin}":
+                branch = first_line(admin / "HEAD").partition("refs/heads/")[2] or tree.name
+                found.append((True, -touched(admin), item(f"project:{tree}", f"{name}  {branch}", "vcs-branch",
+                                                          "Worktree", tree.name, penalty=0.15)))
+    return [thing for *_, thing in sorted(found, key=lambda project: project[:2])]
+
+
+@cache
+def commands():
+    found = set()
+    for folder in os.environ.get("PATH", "").split(":"):
+        try:
+            found.update(entry.name for entry in os.scandir(folder) if os.access(entry.path, os.X_OK))
+        except OSError:
+            pass
+    return sorted(found)
+
+
+def list_home():
+    """Make the home folder's list again. Until it is ready, the last one is used."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    part, skip = HOME_LIST.with_suffix(".part"), [f"--exclude={name}" for name in SKIP]
+    with open(os.open(part, os.O_WRONLY | os.O_CREAT, 0o600), "wb") as out:
+        try:
+            fcntl.flock(out, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:  # Another one is being made.
+            return
+        out.truncate()
+        for where in (("fd", *skip, ".", HOME), ("fd", "-H", "--exclude=.git", ".", HOME + ".dotfiles")):
+            subprocess.run(where, stdout=out, stderr=subprocess.DEVNULL)
+        part.replace(HOME_LIST)
+
+
+# Searching apps, windows and projects, which are all in memory
+
+def frequency(used, thing):
+    """How often and how lately it was chosen here. Halves every two weeks."""
+    count, last = used.get(thing["data"], (0, 0))
+    return count * 0.5 ** ((time() - last) / (14 * 86400))
+
+
+def initials(text, name):
+    """Whether the letters can be read off the starts of the name's words: "vsc" in "Visual Studio Code"."""
+    return 1 < len(text) < 7 and re.match(
+        r"[^a-z0-9]*" + "".join(rf"(?:{'' if i == 0 else '|.*?[^a-z0-9]'}){re.escape(c)}" for i, c in enumerate(text)),
+        name) is not None
+
+
+def match(words, thing):
+    """0 for no match, then from 0.3 for the loosest to 1 for the exact name."""
+    name, phrase = thing["name"].casefold(), " ".join(words)
+    if phrase == name:
+        rank = 1
+    elif name.startswith(phrase):
+        rank = 0.9
+    elif all(re.search(rf"(?<![^\W_]){re.escape(word)}", name) for word in words):
+        rank = 0.8
+    elif all(word in name for word in words):
+        rank = 0.65
+    elif all(word in name or word in thing["also"].casefold() for word in words):
+        rank = 0.4
+    elif thing["data"].startswith("app:") and initials("".join(words), name):
+        rank = 0.35
+    else:
+        return 0
+    return rank - thing["penalty"]
+
+
+def best(words, things, used, bonus=0.0):
+    """(rank, thing) for each match, the best first."""
+    ranked = [(rank + bonus + min(frequency(used, thing), 8) / 100, thing)
+              for thing in things if (rank := match(words, thing))]
+    return sorted(ranked, key=lambda pair: -pair[0])
+
+
+# Searching files
+
+async def output(*steps, limit=SCAN):
+    """The lines that come out of a pipeline. Stops it when there are enough, or when the search is dropped."""
+    running, source = [], subprocess.DEVNULL
+    try:
+        for step in steps[:-1]:
+            read, write = os.pipe()
+            running.append(await asyncio.create_subprocess_exec(
+                *step, stdin=source, stdout=write, stderr=subprocess.DEVNULL))
+            os.close(write)
+            if source != subprocess.DEVNULL:
+                os.close(source)
+            source = read
+        last = await asyncio.create_subprocess_exec(
+            *steps[-1], stdin=source, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        running.append(last)
+        data, lines = b"", 0
+        while lines < limit and (part := await last.stdout.read(1 << 18)):
+            data += part
+            lines += part.count(b"\n")
+        return data.decode("utf-8", "replace").split("\n")[:-1]
+    finally:
+        if source != subprocess.DEVNULL:
+            os.close(source)
+        for process in running:
+            if process.returncode is None:
+                process.kill()
+
+
+async def named(words, lists):
+    """Paths with every word in them, and at least one in the name."""
+    if not lists:
+        return set()
+    rg = ("rg", "--no-config", "-i", "-N", "--no-filename", "--color=never")
+    every = [(*rg, "-F", "-e", word) for word in words]
+    any_word = "|".join(re.escape(word) for word in words)
+    found = await output((*rg, "-e", rf"(?:{any_word})[^/]*/?$", "--", *lists), *every)
+    if len(found) >= SCAN:
+        # Too many to have seen the best ones, so look for names that start this way too.
+        found += await output((*rg, "-e", rf"/{re.escape(' '.join(words))}[^/]*/?$", "--", *lists))
+    elif len(found) < ROWS:
+        found += await output((*rg, "-F", "-e", max(words, key=len), "--", *lists), *every)
+    return {path for path in found if path.startswith((HOME, NAS)) and "\ufffd" not in path}
+
+
+async def inside(words):
+    """Files in the home folder that Baloo found the words in, leaving out build output and worktrees."""
+    try:
+        async with asyncio.timeout(4):
+            found = await output(("baloosearch6", "-l", "60", "--", *words))
+    except (TimeoutError, OSError):
+        return []
+    known = set(HOME_LIST.read_text("utf-8", "replace").split("\n")) if found and HOME_LIST.exists() else ()
+    return [path for path in found if path in known]
+
+
+def file_name(path):
+    return path.rstrip("/").rpartition("/")[2]
+
+
+def file_rank(path, words):
+    """Words in the name beat words in its folders, then an exact name, then a short path."""
+    name = file_name(path).casefold()
+    stem, phrase = name.rpartition(".")[0] or name, " ".join(words)
+    rank = 0.3 * sum(word in name for word in words) / len(words)
+    if phrase in (name, stem):
+        rank += 0.15
+    elif name.startswith(phrase):
+        rank += 0.1
+    elif phrase in name:
+        rank += 0.05
+    return rank + 0.02 * path.startswith(HOME) - min(len(path), 400) / 10_000
+
+
+def short(path):
+    path = str(path)
+    return "~/" + path[len(HOME):] if path.startswith(HOME) else \
+        "NAS/" + path[len(NAS):] if path.startswith(NAS) else path
+
+
+@cache
+def list_age(share):
+    try:
+        return int((time() - (NAS_LISTS / f"{share}.txt").stat().st_mtime) / 86400)
+    except OSError:
+        return 0
+
+
+def file_item(path, note=""):
+    name = file_name(path)
+    if path.startswith(NAS) and (days := list_age(path[len(NAS):].split("/")[0])) >= 3:
+        note = f"list is {days} days old"
+    folder = short(path.rstrip("/").rpartition("/")[0] + "/").rstrip("/")
+    icon = "folder" if path.endswith("/") else ICON.get(name.rpartition(".")[2].casefold(), "text-x-generic")
+    return item(f"file:{path}", name, icon, "  ·  ".join(filter(None, (note, folder))))
+
+
+# Opening things
+
+def launch_app(name):
+    from gi.repository import Gio, GioUnix
+    app = GioUnix.DesktopAppInfo.new(name)
+    if app is None:
+        return
+    if app.get_boolean("Terminal"):
+        command = [part for part in shlex.split(app.get_string("Exec")) if not re.fullmatch("%[a-zA-Z]", part)]
+        return start("ghostty", "-e", *command)
+    # The app must not keep Rofi's pipe, or it stops when it next prints something.
+    nowhere = os.open(os.devnull, os.O_RDWR)
+    for stream in range(3):
+        os.dup2(nowhere, stream)
+    os.setsid()
+    app.launch_uris([], None)
+    Gio.bus_get_sync(Gio.BusType.SESSION).flush_sync()  # Some apps are asked to open over D-Bus.
+
+
+def start(*command):
+    quiet = subprocess.DEVNULL
+    subprocess.Popen(command, stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True)
+
+
+def launch(data, key):
+    kind, _, what = data.partition(":")
+    folder = what if kind == "project" or what.endswith("/") else what.rpartition("/")[0]
+    match kind, key:
+        case "app", _:
+            launch_app(what)
+        case "window", _:
+            # Once Rofi has closed, or the window that was in front takes the focus back.
+            start("sh", "-c", 'sleep 0.1; hyprctl dispatch "$1"', "sh",
+                  f'hl.dsp.focus({{ window = "address:{what}" }})')
+        case "run", "18":
+            start("ghostty", "-e", "bash", "-ic", f"{what}\nexec bash")
+        case "run", _:
+            start("sh", "-c", what)
+        case _, "18":
+            start("ghostty", "+new-window", f"--working-directory={folder}")
+        case "project", "19":
+            start("dolphin", what)
+        case "file", "19":
+            start("dolphin", "--select", what.rstrip("/"))
+        case "project", _:
+            start("code", what)
+        case "file", _:
+            start("dolphin" if what.endswith("/") else "xdg-open", what)
+
+
+class Launcher:
+    def __init__(self):
+        self.text, self.view, self.active = "", "All", ""
+        self.used = load(USED, {})
+        self.apps = load(APPS, [])
+        self.windows, self.projects = [], []
+        self.files = []  # The last ones found, to keep showing those that still fit as more is typed.
+        self.rows, self.rows_for = [], None
+        self.task = None
+
+    def page(self, things):
+        tabs = "     ".join(f"<span foreground='#94bff3' weight='600'>{view}</span>" if view == self.view else view
+                            for view in VIEWS)
+        keys = KEYS.get(self.view)
+        return {"input action": "send",
+                "lines": [row(thing) for thing in things[:200]] or [{"text": "Nothing found", "data": ""}],
+                "message": tabs + (f"          <span alpha='65%' size='small'>{keys}</span>" if keys else "")}
+
+    def show(self, things, **more):
+        """Show these, and remember what they answer."""
+        page = self.page(things)
+        self.rows, self.rows_for = page["lines"] if things else [], (self.view, self.text)
+        print(json.dumps({**page, **more}), flush=True)
+
+    def often(self, things):
+        return sorted(things, key=lambda thing: -frequency(self.used, thing))
+
+    def quick(self, words):
+        """What can be shown at once."""
+        if self.view == "Run":
+            typed = self.text.strip()
+            if not typed:
+                return [item("", "Type a command", "")]
+            exact = [typed] if shutil.which(typed.split()[0]) else []
+            found = [name for name in commands() if typed in name and name != typed]
+            return [item(f"run:{name}", name, "utilities-terminal")
+                    for name in exact + sorted(found, key=lambda name: (not name.startswith(typed), len(name)))[:ROWS]]
+        sets = {"Apps": (self.apps, 0.05, 4), "Projects": (self.projects, 0.03, 4), "Windows": (self.windows, 0.02, 3)}
+        if self.view in sets:
+            things = sets[self.view][0]
+            if words:
+                return [thing for _, thing in best(words, things, self.used)]
+            return self.often(things) if self.view == "Apps" else things
+        if self.view == "Files":
+            return []
+        if not words:
+            return self.often(self.apps)
+        # A worktree needs its project and some of its branch, or there would be little else. A few of each
+        # kind, so that files are in view too.
+        trees = [thing for thing in self.projects if not thing["penalty"]
+                 or len(words) > 1 and any(word in thing["name"].partition("  ")[0].casefold() for word in words)]
+        sets["Projects"] = (trees, *sets["Projects"][1:])
+        found = [pair for things, bonus, most in sets.values() for pair in best(words, things, self.used, bonus)[:most]]
+        found.sort(key=lambda pair: -pair[0])
+        good = [pair for pair in found if pair[0] >= 0.6]
+        return [thing for _, thing in (good or found[:3])][:7]
+
+    async def search(self):
+        words = self.text.casefold().split()[:12]
+        quick = self.quick(words)
+        only_nas = len(words) > 1 and words[0] == "nas"
+        words = words[only_nas:]
+        if self.view not in ("All", "Files") or len("".join(words)) < (3 if self.view == "All" else 2):
+            if self.view == "Files":
+                quick = [item("", "Type to find files", "")]
+            return self.show(quick, **{"active entry": 0})
+        fits = [path for path in self.files if all(word in path.casefold() for word in words)
+                and (path.startswith(NAS) or not only_nas)]
+        if quick or fits:
+            self.show(quick + [file_item(path) for path in fits], **{"active entry": 0})
+        # Most letters are followed by another.
+        await asyncio.sleep(0.05)
+        content = None if only_nas else asyncio.create_task(inside(words))
+        try:
+            lists = [str(path) for path in NAS_LISTS.glob("*.txt")]
+            if not only_nas and HOME_LIST.exists():
+                lists.append(str(HOME_LIST))
+            found = await named(words, lists)
+            listed = {thing["data"].partition(":")[2] + "/" for thing in quick}
+            self.files = sorted((path for path in found if path not in listed),
+                                key=lambda path: (-file_rank(path, words), path.casefold()))[:ROWS]
+            files = [file_item(path) for path in self.files]
+            reset = {} if quick or fits else {"active entry": 0}
+            if files or quick or not content:
+                self.show(quick + files, **reset)
+            if content:
+                more = [file_item(path, "mentions it") for path in await content if path not in found][:INSIDE]
+                # Above the names that only matched on their folders, which are weaker.
+                good = sum(any(word in file_name(path).casefold() for word in words) for path in self.files)
+                files[good:good] = more
+                if more or not (files or quick):
+                    self.show(quick + files, **({} if self.rows_for == (self.view, self.text) else {"active entry": 0}))
+        finally:
+            if content:
+                content.cancel()
+
+    def again(self):
+        if self.task:
+            self.task.cancel()
+        self.task = asyncio.create_task(self.search())
+
+    def list_files(self):
+        """Make the home folder's list again, unless it has just been done. It carries on if Rofi closes first."""
+        try:
+            if time() - HOME_LIST.stat().st_mtime < 30:
+                return
+        except OSError:  # The first time, so search again when it is there.
+            async def wait():
+                while not HOME_LIST.exists():
+                    await asyncio.sleep(0.1)
+                self.again()
+            self.waiting = asyncio.create_task(wait())
+        start(sys.executable, "-I", __file__, "--list")
+
+    async def prepare(self):
+        """Find out what there is. Anything slow shows up once it is ready."""
+        self.windows = await asyncio.to_thread(windows, self.apps)
+        finding = asyncio.create_task(asyncio.to_thread(projects))
+        await asyncio.wait([finding], timeout=0.3)
+
+        async def rest():
+            self.projects = await finding
+            if self.view == "Projects" or self.text:
+                self.again()
+            fresh = await asyncio.to_thread(apps)
+            if fresh != self.apps:
+                self.apps = fresh
+                save(APPS, fresh)
+                self.save_first_page()
+                self.windows = await asyncio.to_thread(windows, fresh)
+                self.again()
+        if finding.done():
+            self.projects = finding.result()
+        return asyncio.create_task(rest())
+
+    async def chosen(self, data):
+        """What Enter meant. If it came before the results for what was typed, wait for the best of them."""
+        now = (self.view, self.text)
+        if data and (self.rows_for == now or not self.rows or data != self.rows[0]["data"]):
+            return data
+        while self.task and not self.task.done() and not (self.rows_for == now and self.rows):
+            await asyncio.sleep(0.01)
+        return self.rows[0]["data"] if self.rows_for == now and self.rows else ""
+
+    def remember(self, data):
+        if data.startswith(("app:", "project:")):
+            count = frequency(self.used, {"data": data})
+            self.used[data] = (count + 1, time())
+            save(USED, self.used)
+            self.save_first_page()
+
+    def save_first_page(self):
+        """What to open with next time, before this has even started."""
+        now = self.view, self.text
+        self.view, self.text = "All", ""
+        save(FIRST_PAGE, self.page(self.quick([])))
+        self.view, self.text = now
+
+    async def run(self):
+        events = asyncio.StreamReader()
+        await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(events), sys.stdin)
+        self.rows, self.rows_for = [row(thing) for thing in self.quick([])[:200]], ("All", "")
+        if not FIRST_PAGE.exists():
+            self.again()
+        preparing = await self.prepare()
+        while line := await events.readline():
+            event, key = json.loads(line), ""
+            match event["name"], event["value"]:
+                case "input change", text:
+                    if text and not self.text:
+                        self.list_files()
+                    self.text = text
+                    self.again()
+                    continue
+                case "active entry", _:
+                    self.active = event["data"]
+                    continue
+                case "custom key", "16" | "17" as tab:
+                    self.view = VIEWS[(VIEWS.index(self.view) + (1 if tab == TAB else -1)) % len(VIEWS)]
+                    self.again()
+                    continue
+                case "custom key", "18" | "19" as key:
+                    data = self.active
+                case "select entry", _:
+                    data = event["data"]
+                case "execute custom input", text:  # Enter with nothing in the list yet.
+                    data = ""
+                    if text != self.text:
+                        self.text = text
+                        self.again()
+                case _:
+                    continue
+            if data := await self.chosen(data):
+                self.remember(data)
+                launch(data, key)
+                os._exit(0)  # Without waiting for anything still being looked up.
+        preparing.cancel()
+
+
+if sys.argv[1:] == ["--list"]:
+    list_home()
+else:
+    asyncio.run(Launcher().run())

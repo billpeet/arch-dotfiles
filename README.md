@@ -24,7 +24,7 @@ Each layer holds packages whose contents mirror `$HOME`:
 | `fontconfig` | `fonts.conf` |
 | `xdg` | `mimeapps.list`, `user-dirs.dirs` |
 | `kde` | Plasma, KWin, shortcuts, panels and KDE app settings |
-| `hypr` | Hyprland session: Hyprland, lock screen, idle, wallpaper, Fuzzel and Quickshell |
+| `hypr` | Hyprland session: Hyprland, lock screen, idle, wallpaper, Rofi and Quickshell |
 | `peetmail` | PeetMail as the default mail app, and its window rule |
 | `polycode` | PolyCode AppImage launcher and icon (AppImage itself not tracked) |
 | `elecwhat` | ElecWhat launcher override using the official WhatsApp icon (copy of the packaged `.desktop`; re-sync if `elecwhat-bin` changes it) |
@@ -170,7 +170,7 @@ A second session beside Plasma, chosen on the login screen. Pick "Hyprland", not
 "uwsm-managed" one. Log out to change over, because the two share background services.
 
 ```sh
-sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell fuzzel \
+sudo pacman -S --needed hyprland hyprlock hypridle hyprpaper hyprshutdown quickshell rofi \
     xdg-desktop-portal-hyprland cliphist wl-clipboard grim slurp brightnessctl playerctl wtype
 ./install.sh hypr
 ```
@@ -193,7 +193,15 @@ Then add `hypr` to `packages` in `~/.config/dotfiles.ini`.
   for two screens. Each screen gets its own four desktops (1-4, 11-14), and they switch together as in
   Plasma. To switch them separately, remove the `workspace.active` line in `desktops.lua`. For other monitors, change the
   descriptions to match `hyprctl monitors`.
-- Colours are in `style.lua`, `hyprlock.conf`, `fuzzel.ini` and Quickshell's `Theme.qml`.
+- **Super+Space** finds apps, open windows, projects and files in one box. Tab narrows it to one of those, or to commands.
+  It needs `rofi-blocks-git` from the AUR, which has to be rebuilt if a Rofi update stops it loading.
+  - Projects are the checkouts KRunner finds, most recently used first. Enter opens VS Code, Alt+Enter Ghostty and Alt+E
+    Dolphin. Worktrees are under the Projects tab, or type the project and some of the branch.
+  - Files are in the home folder, and on the NAS if `nas-index` lists it on that machine. Start with `nas` to search
+    only there. Alt+Enter and Alt+E work here too. Words inside files come from Baloo, which Hyprland starts as Plasma does.
+  - `rofi/launcher` does the searching, and `rofi/theme.rasi` sets the look of this and the clipboard, power and
+    shortcut lists. To start again with what it has learned, delete `~/.local/state/rofi-launcher.json`.
+- Colours are in `style.lua`, `hyprlock.conf`, `rofi/theme.rasi` and Quickshell's `Theme.qml`.
 - Notifications come from Quickshell. Don't install Mako, Dunst or SwayNC: they register
   as D-Bus services and can take notifications from Plasma.
 - Nothing is enabled in systemd, so none of it starts in Plasma. `hyprland-autostart.target` opens the login apps.

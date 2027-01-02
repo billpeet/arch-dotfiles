@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-pkill -x fuzzel && exit
-choice=$(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" | fuzzel --dmenu --lines 5 --width 22 --prompt "  ")
+pkill -x rofi && exit
+choice=$(while IFS=, read -r name icon; do printf '%s\0icon\x1f%s\n' "$name" "$icon"; done << 'END' |
+Lock,system-lock-screen-symbolic
+Sleep,system-suspend
+Log out,system-log-out
+Restart,system-reboot
+Shut down,system-shutdown
+END
+    rofi -dmenu -i -no-custom -theme-str 'window { width: 320px; } listview { lines: 5; } entry { placeholder: "Power"; }')
 case $choice in
     Lock) loginctl lock-session ;;
     Sleep) systemctl suspend ;;

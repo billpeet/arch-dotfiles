@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # List the shortcuts and their descriptions. Choosing one does nothing.
-pkill -x fuzzel && exit
+pkill -x rofi && exit
 hyprctl -j binds | python3 -c '
 import json, sys
 mods = ((64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift"))
@@ -13,5 +13,7 @@ for b in json.load(sys.stdin):
         key = keys.get(b["key"], b["key"].removeprefix("XF86"))
         found.setdefault(b["description"], []).append("+".join([*names, key]))
 for what, combos in found.items():
-    print(f"{what:<40}{",  ".join(combos)}")
-' | fuzzel --dmenu --prompt "Shortcuts  " --width 84 --lines 20 --font "JetBrainsMono Nerd Font:size=10" > /dev/null
+    print(f"{what}\t{",  ".join(combos)}")
+' | rofi -dmenu -i -no-custom -no-show-icons \
+    -theme-str 'window { width: 760px; } listview { lines: 16; } element-text { tab-stops: [ 340px ]; }' \
+    -theme-str 'entry { placeholder: "Shortcuts"; }' > /dev/null

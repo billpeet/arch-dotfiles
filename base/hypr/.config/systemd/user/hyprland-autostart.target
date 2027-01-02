@@ -4,4 +4,6 @@ Description=Login apps in Hyprland
 PartOf=graphical-session.target
 After=graphical-session.target
 Wants=xdg-desktop-autostart.target
+# Keeps the file search index up to date, as in Plasma.
+Wants=kde-baloo.service
 Before=xdg-desktop-autostart.target

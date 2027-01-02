@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Apps, windows, projects and files in one box. rofi/launcher does the searching and sorting.
+pkill -x rofi && exit
+# Show the last opening page while Python starts, or at least ask for what is typed, so that none of it is lost.
+start='cat ~/.cache/rofi-launcher/first-page.json 2>/dev/null || printf "{\"input action\": \"send\"}\n"
+    exec ~/.config/rofi/launcher'
+# The last four are for rofi/launcher: the tabs, and what else can open a project or file.
+rofi -modes blocks -show blocks -blocks-wrap "sh -c '$start'" -no-sort -matching normal \
+    -theme-str 'window { width: 760px; } listview { lines: 10; fixed-height: true; }' \
+    -kb-element-next "" -kb-element-prev "" \
+    -kb-custom-16 "ISO_Left_Tab" -kb-custom-17 "Tab" -kb-custom-18 "Alt+Return" -kb-custom-19 "Alt+e"

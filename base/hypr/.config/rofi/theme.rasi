@@ -1,0 +1,81 @@
+// The launcher's look. A style can replace this file from styles/<name>/hypr/.
+* {
+    base:       #1a1a1ae6;
+    text:       #edededff;
+    dim:        #b7b7b7ff;
+    accent:     #94bff3ff;
+    line:       #ffffff24;
+    raised:     #ffffff14;
+    selection:  #94bff338;
+
+    font: "Inter 11";
+    background-color: transparent;
+    text-color: @text;
+}
+
+window {
+    width: 640px;
+    // Keep the search box still while the list changes length.
+    location: north;
+    anchor: north;
+    y-offset: 22%;
+    background-color: @base;
+    border: 1px;
+    border-color: @line;
+    border-radius: 12px;
+}
+
+mainbox { children: [ inputbar, listview, message ]; }
+
+inputbar {
+    padding: 16px 18px;
+    spacing: 12px;
+    border: 0 0 1px 0;
+    border-color: @line;
+    children: [ icon-search, entry ];
+}
+icon-search {
+    expand: false;
+    filename: "search";
+    size: 20px;
+    vertical-align: 0.5;
+}
+entry {
+    font: "Inter 14";
+    placeholder: "Search";
+    placeholder-color: @dim;
+    vertical-align: 0.5;
+    cursor: text;
+}
+
+// The launcher's tabs.
+message {
+    padding: 11px 18px;
+    border: 1px 0 0 0;
+    border-color: @line;
+}
+textbox { text-color: @dim; }
+error-message { padding: 18px; }
+
+listview {
+    lines: 8;
+    columns: 1;
+    fixed-height: false;
+    scrollbar: false;
+    spacing: 2px;
+    padding: 8px;
+}
+element {
+    padding: 7px 10px;
+    spacing: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+element selected { background-color: @selection; }
+element-icon { size: 28px; cursor: inherit; }
+element-text {
+    vertical-align: 0.5;
+    highlight: #94bff3;
+    text-color: inherit;
+    cursor: inherit;
+}

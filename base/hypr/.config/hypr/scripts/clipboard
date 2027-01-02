@@ -1,3 +1,6 @@
 #!/usr/bin/env bash
-pkill -x fuzzel && exit
-cliphist list | fuzzel --dmenu --with-nth 2 --prompt "Clipboard  " | cliphist decode | wl-copy
+pkill -x rofi && exit
+# Keep the newest first while searching, and match words exactly: loose matching finds everything in long text.
+item=$(cliphist list | rofi -dmenu -i -no-custom -no-show-icons -no-sort -matching normal -display-columns 2 \
+    -theme-str 'entry { placeholder: "Clipboard"; }') || exit
+cliphist decode <<< "$item" | wl-copy

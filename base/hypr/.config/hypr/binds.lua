@@ -14,7 +14,7 @@ end
 -- Apps
 bind({ "SUPER + Return", "CTRL + ALT + T" }, "ghostty --gtk-single-instance=true", "Terminal")
 bind("SUPER + E", "dolphin", "Files")
-bind({ "SUPER + Space", "ALT + Space", "ALT + F2" }, "pkill -x fuzzel || fuzzel", "Launcher")
+bind({ "SUPER + Space", "ALT + Space", "ALT + F2" }, scripts .. "launcher", "Launcher")
 bind("SUPER + V", scripts .. "clipboard", "Clipboard history")
 bind("SUPER + G", "qs ipc call panel toggle desktops", "Desktops")
 bind("SUPER + A", "qs ipc call panel toggle settings", "Quick settings")

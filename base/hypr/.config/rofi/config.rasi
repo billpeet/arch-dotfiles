@@ -1,0 +1,13 @@
+// Shared by the launcher and the menus in hypr/scripts. Colours and layout are in theme.rasi.
+configuration {
+    show-icons: true;
+    icon-theme: "WhiteSur-Local-dark";
+    terminal: "ghostty";
+
+    // Forgive skipped letters, best match first. The launcher does its own matching.
+    matching: "fuzzy";
+    sort: true;
+    sorting-method: "fzf";
+}
+
+@theme "theme"

@@ -26,7 +26,7 @@ PanelWindow {
         BarButton {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => Quickshell.execDetached(["sh", "-c", mouse.button === Qt.LeftButton
-                ? "pkill -x fuzzel || fuzzel" : "~/.config/hypr/scripts/power-menu"])
+                ? "~/.config/hypr/scripts/launcher" : "~/.config/hypr/scripts/power-menu"])
             Icon { name: "start-here-kde-symbolic" }
         }
         Desktops { monitor: bar.monitor }
