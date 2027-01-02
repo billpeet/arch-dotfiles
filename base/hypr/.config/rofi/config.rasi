@@ -8,6 +8,10 @@ configuration {
     matching: "fuzzy";
     sort: true;
     sorting-method: "fzf";
+
+    // Text can't be selected, so Ctrl+A clears it, as Ctrl+A and Backspace or typing would elsewhere.
+    kb-clear-line: "Control+a,Control+w";
+    kb-move-front: "Control+Home";
 }
 
 @theme "theme"
